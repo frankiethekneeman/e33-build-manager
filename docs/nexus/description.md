@@ -7,8 +7,8 @@ Source and licence (GPL-3.0-or-later): <https://github.com/frankiethekneeman/e33
 
 ## Installation instructions
 
-Use Vortex, or put the `BuildManager` folder in `Sandfall/Binaries/Win64/ue4ss/Mods`
-(`WinGDK` instead of `Win64` on Game Pass).
+Use Vortex, or put the BuildManager folder in Sandfall/Binaries/Win64/ue4ss/Mods
+(WinGDK instead of Win64 on Game Pass).
 
 Tested on the Steam version. The Game Pass version is untested; reports welcome.
 
@@ -23,7 +23,7 @@ Tested on the Steam version. The Game Pass version is untested; reports welcome.
 - Ships with one build, **Empty**, which takes off all Pictos, Luminas and skills.
 - Mouse, keyboard and controller.
 - A notice at the title screen says it is loaded. It and party builds can each be turned off
-  in `settings.json`.
+  in settings.json.
 
 It does not change who is in your party, and it only equips things you already have.
 
