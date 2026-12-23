@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything CI runs. The pre-push hook runs it too.
+# Everything CI runs.
 set -euo pipefail
 cd "$(dirname "$0")"
 
