@@ -1,1 +1,0 @@
-- [UE4SS for Clair Obscur](https://www.nexusmods.com/clairobscurexpedition33/mods/630)
