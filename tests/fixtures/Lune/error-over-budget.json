@@ -1,0 +1,19 @@
+{
+  "name": "Over budget",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "InitialAp+1D",
+      "Confident",
+      "InitialAp+1C",
+      "AP+1Parry",
+      "BurningMark",
+      "AttackLifesteal"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

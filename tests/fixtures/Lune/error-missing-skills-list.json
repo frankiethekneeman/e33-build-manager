@@ -1,0 +1,11 @@
+{
+  "name": "Missing skills list",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ]
+  }
+}

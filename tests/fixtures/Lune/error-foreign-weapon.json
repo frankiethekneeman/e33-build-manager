@@ -1,0 +1,14 @@
+{
+  "name": "Foreign weapon",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Jarum",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

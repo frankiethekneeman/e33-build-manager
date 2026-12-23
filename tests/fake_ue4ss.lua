@@ -1,0 +1,983 @@
+-- Just enough of UE4SS and the game to run the mod outside it.
+lines = {}
+print = function(line)
+    lines[#lines + 1] = line
+end
+Key = { RIGHT_MOUSE_BUTTON = "RIGHT_MOUSE_BUTTON", ESCAPE = "ESCAPE" }
+for _, arrow in ipairs({ "LEFT_ARROW", "RIGHT_ARROW", "UP_ARROW", "DOWN_ARROW" }) do
+    Key[arrow] = arrow
+end
+binds = {}
+RegisterKeyBind = function(key, callback)
+    binds[key] = callback
+end
+hooks, registrations = {}, 0
+RegisterHook = function(path, callback)
+    hooks[path] = callback
+    registrations = registrations + 1
+end
+RegisterInitGameStatePostHook = function(callback)
+    world_started = callback
+end
+EngineTickAvailable = true
+-- What has been asked to happen some frames from now.
+local queue = {}
+ExecuteInGameThreadAfterFrames = function(_, callback)
+    queue[#queue + 1] = callback
+end
+function frames()
+    while #queue > 0 do
+        table.remove(queue, 1)()
+    end
+end
+ExecuteInGameThread = function(callback)
+    callback()
+end
+FName = function(value)
+    return {
+        ToString = function()
+            return value
+        end,
+    }
+end
+
+local TYPE = "ItemType_4_419B69C74E6D605B52FA82A76F128C96"
+local INDEX = "SlotIndex_7_4AC21CC043F87846335A25B9212005AB"
+
+local function wrap(value)
+    return {
+        get = function()
+            return value
+        end,
+    }
+end
+
+-- A game array: elements arrive wrapped.
+local function array(list)
+    return {
+        ForEach = function(_, visit)
+            for i, value in ipairs({ table.unpack(list()) }) do
+                visit(i, wrap(value))
+            end
+        end,
+    }
+end
+
+local TYPE_FIELD = "Item_Type_88_2F24F8FB4235429B4DE1399DBA533C78"
+local SUBTYPE = "Item_Subtype_87_0CE0028F4D632385B61EDABBFBDF5360"
+local ALLOWED = "AllowedEquipmentSubtypes_30_BFAD31F7402E66AC596911BFA36BF9AF"
+
+foreign = { OthersSword = true }
+pictos_by_id = { AutoShell = true, Dodge = true, Fresh = true }
+
+local function item(id)
+    local data = {
+        [TYPE_FIELD] = pictos_by_id[id] and 2 or 1,
+        [SUBTYPE] = foreign[id] and 14 or 0,
+    }
+    return { ItemDefinitionID = FName(id), ItemStaticData = data }
+end
+
+owned = { "Scythe", "Potierim", "Lunerim", "AutoShell", "Dodge", "OthersSword", "Fresh" }
+weapon = "Potierim"
+pictos = { [0] = "AutoShell" }
+passives = { "PotierimPassive", "AutoShell", "OldLumina" }
+slots = { [0] = "OldSkill", [1] = false }
+refused = nil
+
+-- What gear grants comes and goes with it.
+local grants = { Potierim = "PotierimPassive", AutoShell = "AutoShell" }
+
+local function remove(list, name)
+    for i, value in ipairs(list) do
+        if value == name then
+            table.remove(list, i)
+            return
+        end
+    end
+end
+
+local function skill(id, kind)
+    return {
+        NameID = FName(id),
+        id = id,
+        SkillType = kind,
+        IsValid = function()
+            return true
+        end,
+    }
+end
+unlocked = { skill("OldSkill", 1), skill("Immolation", 1), skill("IceGust", 1), skill("Tremor", 2) }
+local nothing = {
+    IsValid = function()
+        return false
+    end,
+}
+
+local system = {
+    IsValid = function()
+        return true
+    end,
+    UnlockedSkills = array(function()
+        return unlocked
+    end),
+    EquippedSkills = array(function()
+        local found = {}
+        for i = 0, #slots do
+            found[i + 1] = nothing
+            for _, value in ipairs(unlocked) do
+                if value.id == slots[i] then
+                    found[i + 1] = value
+                end
+            end
+        end
+        return found
+    end),
+    UnequipSkill = function(_, value)
+        for i = 0, #slots do
+            if slots[i] == value.id then
+                slots[i] = false
+            end
+        end
+    end,
+    EquipSkillAtSlot = function(_, value, index)
+        slots[index] = value.id
+    end,
+}
+
+local function gear(visit, kind, index, id)
+    visit(wrap({ [TYPE] = kind, [INDEX] = index }), wrap(item(id)))
+end
+
+-- What the other character has on. Lune's is in the globals above.
+sciel_worn = { weapon = "Scythe", pictos = {}, passives = {}, slots = { [0] = false, [1] = false } }
+
+local characters = {}
+
+local function worn_by_another(own, id)
+    for _, other in ipairs(characters) do
+        for _, picto in pairs(other.worn.pictos) do
+            if other.worn ~= own and picto == id then
+                return true
+            end
+        end
+    end
+end
+
+local function character(name, worn)
+    local skills = {
+        IsValid = function()
+            return true
+        end,
+        UnlockedSkills = array(function()
+            return unlocked
+        end),
+        EquippedSkills = array(function()
+            local found = {}
+            for i = 0, #worn.slots do
+                found[i + 1] = nothing
+                for _, value in ipairs(unlocked) do
+                    if value.id == worn.slots[i] then
+                        found[i + 1] = value
+                    end
+                end
+            end
+            return found
+        end),
+        UnequipSkill = function(_, value)
+            for i = 0, #worn.slots do
+                if worn.slots[i] == value.id then
+                    worn.slots[i] = false
+                end
+            end
+        end,
+        EquipSkillAtSlot = function(_, value, index)
+            worn.slots[index] = value.id
+        end,
+    }
+    local made = {
+        worn = worn,
+        IsValid = function()
+            return true
+        end,
+        HardcodedNameID = FName(name),
+        SkillGraphSystem = skills,
+        LuminaMaxPointsFromLevel = 6,
+        LuminaMaxPointsFromConsumables = 4,
+        CharacterDefinition = {
+            [ALLOWED] = {
+                ForEach = function(_, visit)
+                    visit(wrap(0))
+                end,
+            },
+        },
+        EquippedPassiveEffects = array(function()
+            local names = {}
+            for i, value in ipairs(worn.passives) do
+                names[i] = FName(value)
+            end
+            return names
+        end),
+        EquipmentInstancePerSlot = {
+            ForEach = function(_, visit)
+                if worn.weapon then
+                    gear(visit, 1, 0, worn.weapon)
+                end
+                local on = {}
+                for index, id in pairs(worn.pictos) do
+                    on[#on + 1] = { index, id }
+                end
+                for _, entry in ipairs(on) do
+                    gear(visit, 2, entry[1], entry[2])
+                end
+            end,
+        },
+        UnequipItemInstanceInSlot = function(_, slot)
+            if slot[TYPE] == 1 then
+                remove(worn.passives, grants[worn.weapon])
+                worn.weapon = nil
+            else
+                remove(worn.passives, grants[worn.pictos[slot[INDEX]]])
+                worn.pictos[slot[INDEX]] = nil
+            end
+        end,
+        EquipItemInstanceInSlot = function(_, slot, new)
+            local id = new.ItemDefinitionID:ToString()
+            if slot[TYPE] == 2 then
+                -- A Picto has one wearer.
+                if worn_by_another(worn, id) then
+                    return
+                end
+                worn.pictos[slot[INDEX]] = id
+            elseif worn.weapon or id == refused then
+                return
+            else
+                worn.weapon = id
+            end
+            worn.passives[#worn.passives + 1] = grants[id]
+        end,
+        UnequipLuminaPassive = function(_, passive)
+            remove(worn.passives, passive:ToString())
+        end,
+        TryEquipLuminaPassive = function(_, passive)
+            worn.passives[#worn.passives + 1] = passive:ToString()
+        end,
+        -- Everything but what the weapon grants: a worn Picto's may be among them.
+        GetManuallyEquippedPassiveEffects = function(_, out)
+            for _, passive in ipairs(worn.passives) do
+                if passive ~= grants[worn.weapon] then
+                    out[#out + 1] = wrap(FName(passive))
+                end
+            end
+        end,
+    }
+    characters[#characters + 1] = made
+    return made
+end
+
+local lune = character("Lune", _G)
+local sciel = character("Sciel", sciel_worn)
+
+local count = 0
+local function ignore() end
+local function stub()
+    return setmetatable({}, {
+        __index = function()
+            return ignore
+        end,
+    })
+end
+
+function fake_widget(class)
+    count = count + 1
+    local name = class .. "_" .. count
+    local widget = { class = class, children = {} }
+    local function adopt(_, child)
+        child.parent = widget
+        widget.children[#widget.children + 1] = child
+        return stub()
+    end
+    widget.AddChild, widget.AddChildToGrid, widget.AddChildToUniformGrid = adopt, adopt, adopt
+    widget.AddChildToOverlay = adopt
+    widget.SetContent = adopt
+    widget.IsValid = function()
+        return true
+    end
+    widget.GetFullName = function()
+        return name
+    end
+    widget.GetClass = function()
+        return {
+            GetFName = function()
+                return FName(class)
+            end,
+            class = class,
+        }
+    end
+    widget.GetParent = function()
+        return widget.parent
+    end
+    widget.GetOwningPlayer = function()
+        return "player"
+    end
+    widget.SetText = function(_, text)
+        widget.text = text
+    end
+    widget.GetChildrenCount = function()
+        return #widget.children
+    end
+    widget.GetChildAt = function(_, index)
+        return widget.children[index + 1]
+    end
+    widget.AddToViewport = function()
+        viewport[widget] = true
+    end
+    widget.RemoveFromParent = function()
+        viewport[widget] = nil
+    end
+    return setmetatable(widget, {
+        __index = function(_, key)
+            if type(key) == "string" and key:match("^Set") then
+                return ignore
+            end
+        end,
+    })
+end
+
+viewport = {}
+redraws = 0
+menu_open = true
+shown = {
+    IsValid = function()
+        return true
+    end,
+    HardcodedNameID = FName("Lune"),
+}
+local page = fake_widget("WBP_GM_CharacterOverview_C")
+page.CurrentCharacterData = shown
+page.BPI_LoadCharacter = function(_, character)
+    assert(character == shown, "the page must keep its character")
+    redraws = redraws + 1
+end
+overview = page
+
+-- The overview's grid, holding the weapon and Picto column.
+grid = fake_widget("GridPanel")
+page.WBP_GM_WeaponPictosSlots = fake_widget("WBP_GM_COV_WeaponPictosPanel_C")
+grid:AddChild(page.WBP_GM_WeaponPictosSlots)
+
+-- Visit a widget, the parts it names, and everything inside them.
+local function walk(widget, visit)
+    visit(widget)
+    for _, inside in ipairs({ widget.parts or {}, widget.children }) do
+        for _, child in ipairs(inside) do
+            walk(child, visit)
+        end
+    end
+end
+
+-- The party screen: a card for each character, in a grid inside a scale box inside the
+-- grid that holds everything, all on the screen's overlay.
+local party_page = fake_widget("WBP_GM_TeamOverview3D_Page_C")
+party_open = false
+party_page.IsActivated = function()
+    return party_open
+end
+party_root = fake_widget("Overlay")
+local panel, scale = fake_widget("GridPanel"), fake_widget("ScaleBox")
+party_page.CharacterStatusGrid = fake_widget("GridPanel")
+party_root:AddChild(panel)
+panel:AddChild(scale)
+scale:AddChild(party_page.CharacterStatusGrid)
+cards_redrawn = 0
+for _, suffix in ipairs({ "", "_1", "_2", "_3", "_4" }) do
+    local card = fake_widget("WBP_TeamCard_CharacterStatus_C")
+    card.CharacterData = lune
+    card.LoadCharacter = function(_, shown_on_it)
+        assert(shown_on_it == lune, "a card must keep its character")
+        cards_redrawn = cards_redrawn + 1
+    end
+    party_page["WBP_TeamCard_CharacterStatus" .. suffix] = card
+end
+
+-- The player turns to the party screen.
+function show_party()
+    menu_open, party_open = false, true
+    fire("WBP_GM_TeamOverview3D_Page_C:BP_OnActivated", party_page)
+end
+
+function leave_party()
+    party_open = false
+    fire("WBP_GM_TeamOverview3D_Page_C:BP_OnDeactivated", party_page)
+end
+
+local function on_screen(visit)
+    walk(grid, visit)
+    walk(party_root, visit)
+    for widget in pairs(viewport) do
+        walk(widget, visit)
+    end
+end
+
+-- Every line of text in the open window.
+function popup_text()
+    local found = {}
+    for widget in pairs(viewport) do
+        walk(widget, function(part)
+            found[#found + 1] = part.text
+        end)
+    end
+    return table.concat(found, "\n")
+end
+
+clear_works = true
+create_sets_opened = 0
+focused = nil
+buttons = {}
+local CLICK = "/Script/UMG.Widget:ForceLayoutPrepass"
+
+-- A button's click event, holding whatever is bound to it.
+local function event(handlers)
+    return {
+        GetBindings = function()
+            return #handlers > 0 and handlers or nil
+        end,
+        Clear = function()
+            if clear_works then
+                handlers = {}
+            end
+        end,
+        Add = function(_, target, name)
+            assert(name == "ForceLayoutPrepass", name)
+            handlers[#handlers + 1] = function()
+                hooks[CLICK](wrap(target))
+            end
+        end,
+    }
+end
+
+-- As the game makes them, borrowed buttons already do something of their own.
+local function borrowed_button()
+    local button = fake_widget("WBP_BaseButton_C")
+    button.OnButtonBaseClicked = event({
+        function()
+            create_sets_opened = create_sets_opened + 1
+        end,
+    })
+    button.rules = {}
+    button.SetFocus = function()
+        focused = button
+    end
+    button.HasKeyboardFocus = function()
+        return focused == button
+    end
+    button.IsHovered = function()
+        return hovered == button
+    end
+    button.SetTriggeringInputAction = function(_, action)
+        button.action = action.RowName:ToString()
+    end
+    button.SetNavigationRuleExplicit = function(_, direction, target)
+        button.rules[direction] = target
+    end
+    buttons[#buttons + 1] = button
+    return button
+end
+
+local function text_of(widget)
+    local found = {}
+    walk(widget, function(part)
+        found[#found + 1] = part.text
+    end)
+    return table.concat(found)
+end
+
+function click(label)
+    local button
+    on_screen(function(widget)
+        if widget.BaseButton and widget.PassiveEffectsSetName.text == label then
+            button = widget.BaseButton
+        elseif widget.InnerButton and text_of(widget.InnerButton.ButtonContent) == label then
+            button = widget.InnerButton
+        elseif widget.class == "WBP_BaseButton_C" and widget.parts and text_of(widget) == label then
+            button = widget
+        elseif label == "Back" and widget.BackButton then
+            button = widget.BackButton
+        elseif label == "Confirm" and widget.ConfirmButton then
+            button = widget.ConfirmButton
+        elseif label == "Hold" and widget.HoldConfirmButton then
+            button = widget.HoldConfirmButton
+        elseif label == "Cancel" and widget.CancelButton then
+            button = widget.CancelButton
+        end
+    end)
+    assert(button, "no button says " .. label)
+    for _, handler in ipairs({ table.unpack(button.OnButtonBaseClicked.GetBindings()) }) do
+        handler()
+    end
+end
+
+local function element()
+    local entry = fake_widget("WBP_PassiveEffectsSetElement_C")
+    entry.BaseButton = borrowed_button()
+    entry.PassiveEffectsSetName = fake_widget("CommonTextBlock")
+    entry.LuminaPointCounter = fake_widget("WBP_GearSetLuminaPointCounter_C")
+    entry.LuminaPointCounter.LuminaPointCount = fake_widget("CommonTextBlock")
+    entry.parts = { entry.PassiveEffectsSetName, entry.LuminaPointCounter.LuminaPointCount }
+    return entry
+end
+
+local function sets_button()
+    local opener = fake_widget("WBP_OpenPassiveEffectsSetModalButton_C")
+    opener.InnerButton = borrowed_button()
+    local content, row = fake_widget("NamedSlot"), fake_widget("HorizontalBox")
+    local label = fake_widget("CommonTextBlock")
+    label.text = "Lumina Sets"
+    local icon = fake_widget("WBP_InputActionBinding_C")
+    icon.SetupInputBindingParametersFromExternal = function(_, _, action)
+        prompt_key = action.RowName:ToString()
+    end
+    row:AddChild(icon)
+    row:AddChild(fake_widget("WBP_PassiveEffectsSetIcon_C"))
+    row:AddChild(label)
+    content:AddChild(row)
+    opener.InnerButton.ButtonContent = content
+    opener.parts = { content }
+    return opener
+end
+
+-- One of the game's key prompts: `key` is what it is showing.
+local function key_prompt()
+    local prompt = fake_widget("WBP_InputActionBinding_C")
+    prompt.GamepadIconOverlay = fake_widget("Overlay")
+    prompt.KeyboardKeyOverlay = fake_widget("Overlay")
+    prompt.UniversalKeyboardKey = fake_widget("WBP_SFKey_C")
+    prompt.UniversalKeyboardKey.SetKey = function(_, key)
+        prompt.key = key.KeyName:ToString()
+    end
+    local icon = fake_widget("Image")
+    icon.SetBrushFromTexture = function(_, texture)
+        prompt.key = texture
+    end
+    prompt.GamepadIconOverlay:AddChild(icon)
+    prompt.SetVisibility = function(_, visibility)
+        prompt.visibility = visibility
+    end
+    prompt.UpdateWidget = function()
+        prompt.key = nil
+    end
+    prompt.SetupInputBindingParametersFromExternal = function(_, _, action)
+        prompt_key, delete_prompt = action.RowName:ToString(), prompt
+    end
+    return prompt
+end
+
+local function closable(class)
+    local window = fake_widget(class)
+    window.DeactivateWidget = function()
+        window.active = false
+    end
+    window.ActivateWidget = function()
+        window.active = true
+    end
+    window.IsActivated = function()
+        return window.active
+    end
+    open_window = window
+    return window
+end
+
+local function text_block(class)
+    local made = fake_widget(class)
+    made.UpdateText = function()
+        made.text = made.ContentText
+    end
+    return made
+end
+
+-- The game's New Lumina Set window: a name field, and a heading somewhere inside.
+local function name_window()
+    local window = closable("WBP_PassiveEffectsSetCreateModal_C")
+    window.ConfirmButton, window.CancelButton = borrowed_button(), borrowed_button()
+    local label = fake_widget("WBP_GearSetEditableLabel_C")
+    local field = fake_widget("EditableText")
+    field.GetText = function()
+        return FName(field.text)
+    end
+    label.GearSetEditableName = field
+    label.SetSetID = function(_, name)
+        field.text = name
+    end
+    window.GearSetEditableName = label
+    window.InitializeCreateModal = function(_, data)
+        window.data = data
+    end
+    window.ConfirmTextBlock = text_block("WBP_WrappingText_C")
+    window.ConfirmTextBlock.text = "Create Set"
+    window.parts = { field, window.ConfirmTextBlock }
+    return window
+end
+
+-- As the game does it: the window closes itself, then the function that did so returns.
+local function answer(window, response)
+    window.DeactivateWidget()
+    for path, callback in pairs(hooks) do
+        if path:match("WBP_ModalPopup_C:BP_OnDeactivated$") then
+            callback(wrap(window))
+        end
+    end
+    for path, callback in pairs(hooks) do
+        if path:match("NotifyUserResponse$") then
+            callback(wrap(window), wrap(response))
+        end
+    end
+    frames()
+end
+
+-- The game's helper makes its confirmation window, fills it in and shows it.
+local helpers = {}
+function helpers:CreateModalWindow(title, message, buttons_kind, hold, _, _, out)
+    local window = closable("WBP_ModalPopup_C")
+    window.CancelButton, window.HoldConfirmButton = borrowed_button(), borrowed_button()
+    window.HoldConfirmButton.OnButtonBaseClicked = event({
+        function()
+            answer(window, 1)
+        end,
+    })
+    window.CancelButton.OnButtonBaseClicked = event({
+        function()
+            answer(window, 2)
+        end,
+    })
+    window.HoldConfirmTextBlock = text_block("WBP_WrappingText_C")
+    window.HoldConfirmTextBlock.text = "Confirm"
+    local heading, body = fake_widget("WBP_HeadingText_C"), fake_widget("CommonTextBlock")
+    heading.text, body.text = title, message
+    window.HoldConfirmActionBinding, window.CancelActionBinding = key_prompt(), key_prompt()
+    window.kind, window.hold = buttons_kind, hold
+    window.parts = { heading, body, window.HoldConfirmTextBlock }
+    window.ActivateWidget()
+    window.AddToViewport()
+    out.OutputPin = window
+end
+
+-- What a key prompt shows: nothing, the game's own drawing, or a key of ours.
+function shows(prompt)
+    if prompt.visibility == 1 then
+        return "nothing"
+    end
+    return prompt.key or "its own"
+end
+
+-- The mouse moves on to a button.
+function point_at(button)
+    hovered = button
+    navigating = false
+    fire("WBP_BaseButton_C:BP_OnHovered", button)
+end
+
+-- The player presses the overview's Builds button. `buttons` counts only what that opens.
+function open_builds()
+    local before = #buttons
+    show_overview()
+    while #buttons > before do
+        table.remove(buttons)
+    end
+    click("Builds")
+end
+
+-- Types into the open name field; the game then checks what was typed.
+function type_name(name)
+    local label = open_window.GearSetEditableName
+    label.GearSetEditableName.text = name
+    fire("Label_C:ValidateNewSetID", label)
+end
+
+function typed()
+    return open_window.GearSetEditableName.GearSetEditableName.text
+end
+
+local function set_window()
+    local window = fake_widget("WBP_PassiveEffectsSetManagementModal_C")
+    local title = text_block("WBP_HeadingText_C")
+    local holder = fake_widget("SizeBox")
+    holder.SetContent = function(_, child)
+        holder.children = { child }
+    end
+    local tiles = fake_widget("CommonTileView")
+    holder:AddChild(tiles)
+    window.PassiveEffectsSetTitle = title
+    window.PassiveEffectsSetsTileView = tiles
+    window.PassiveEffectsSetCount = fake_widget("CommonTextBlock")
+    window.PassiveEffectsSetMaxCount = fake_widget("CommonTextBlock")
+    window.BackButton = borrowed_button()
+    -- Back's own handler only closes its window.
+    window.BackButton.OnButtonBaseClicked = event({ function() end })
+    window.BackTextBlock = text_block("WBP_WrappingText_C")
+    window.BackTextBlock.text = "Back"
+    window.BackActionBinding = key_prompt()
+    window.BackButton.parts = { window.BackActionBinding, window.BackTextBlock }
+    -- Laid out as in the game: Back and the Select hint share an overlay at the foot.
+    local foot = fake_widget("Overlay")
+    foot:AddChild(window.BackButton)
+    foot:AddChild(fake_widget("WBP_TextualInputActionBinding_C"))
+    window.DeactivateWidget = function()
+        window.active = false
+    end
+    window.ActivateWidget = function()
+        window.active = true
+        open_window = window
+    end
+    window.IsActivated = function()
+        return window.active
+    end
+    window.HasFocusedDescendants = function()
+        return focused ~= nil
+    end
+    window.parts = { title, window.PassiveEffectsSetCount, window.PassiveEffectsSetMaxCount, holder, foot }
+    return window
+end
+
+local menu = {
+    IsActivated = function()
+        return menu_open
+    end,
+    CurrentActiveWidget = page,
+}
+
+costs = { Dodger = 1, AutoShell = 10, Big = 9 }
+learnt = { Dodger = true, AutoShell = true, Big = true, Fresh = false }
+local instance = {
+    SharedPassiveEffectProgression = {
+        ForEach = function(_, visit)
+            for id, mastered in pairs(learnt) do
+                local row = { IsLearnt_9_2561000E49D90653437DE9A45BE2A86D = mastered }
+                visit(wrap(FName(id)), wrap(row))
+            end
+        end,
+    },
+}
+-- ECommonInputType: 0 is mouse and keyboard, 1 a controller.
+input_type = 0
+FindFirstOf = function(class)
+    if class == "CommonInputSubsystem" then
+        return {
+            GetCurrentInputType = function()
+                return input_type
+            end,
+        }
+    end
+    return instance
+end
+FText = function(text)
+    return text
+end
+StaticConstructObject = function(class)
+    return fake_widget(class:match("%.(%w+)$"))
+end
+LoadAsset = function() end
+-- What the game's toast cards have been told to say.
+toasts = {}
+local function toast_card(class)
+    local card = fake_widget(class)
+    card.Init = function(_, text)
+        toasts[#toasts + 1] = text
+    end
+    card.AddToViewport = function()
+        toast_seconds = card.Duration
+    end
+    card.SetAnchorsInViewport = function(_, anchors)
+        toast_anchor = anchors.Minimum
+    end
+    card.SetPositionInViewport = function()
+        -- The engine moves the anchors back to the top left when a position is set.
+        toast_anchor = { X = 0, Y = 0 }
+    end
+    return card
+end
+local library = {
+    Create = function(_, _, class)
+        if class == "WBP_ToastCard_C" then
+            return toast_card(class)
+        end
+        if class == "WBP_WrappingText_C" then
+            local note = text_block(class)
+            note.SetStyle = function(_, style)
+                note.style = style
+            end
+            notes[#notes + 1] = note
+            return note
+        end
+        if class == "WBP_PassiveEffectsSetElement_C" then
+            return element()
+        end
+        if class == "WBP_OpenPassiveEffectsSetModalButton_C" then
+            return sets_button()
+        end
+        if class == "WBP_PassiveEffectsSetCreateModal_C" then
+            return name_window()
+        end
+        return set_window()
+    end,
+}
+
+notes = {}
+-- False once the player has moved the mouse.
+navigating = true
+StaticFindObject = function(path)
+    if path:match("CTS_B2_C$") then
+        return "body style"
+    end
+    if path:match("Default__BlueprintFileUtilsBPLibrary$") then
+        return {
+            MakeDirectory = function(_, made, whole_path)
+                assert(whole_path, "the folders above need making too")
+                make_directory(made)
+                list_folder(made:match("[^/\\]+$"), made)
+            end,
+        }
+    end
+    if path:match("Default__FL_UIHelpers_C") then
+        return helpers
+    end
+    if path:match("T_UI_HighRes_RightMouseButton$") then
+        return "right mouse"
+    end
+    if path == "/Script/SandFall.Default__InputBlueprintHelpers" then
+        return {
+            IsInGamepadOrKeyboardNavigationMode = function()
+                return navigating
+            end,
+        }
+    end
+    if path:match("^/Game/.*:[%w_]+$") then
+        return {
+            IsValid = function()
+                return true
+            end,
+            GetAddress = function()
+                return path
+            end,
+        }
+    end
+    if path:match("Default__WidgetBlueprintLibrary") then
+        return library
+    end
+    local made = path:match("^/Game/UI/.*%.(WBP_%w+_C)$")
+    if made then
+        return made
+    end
+    if path:match("^/Script/UMG%.") then
+        return path
+    end
+    return {
+        FindRow = function(_, id)
+            return { LuminaCost_15_BC10A93D48987A14F96279AC521E94CF = costs[id] }
+        end,
+    }
+end
+
+FindAllOf = function(class)
+    if class == "BP_CharacterData_C" then
+        return { sciel, lune }
+    end
+    if class == "WBP_GM_CharacterMenuContainer_C" then
+        return { menu }
+    end
+    if class == "WBP_GM_TeamOverview3D_Page_C" then
+        return { party_page }
+    end
+    if class == "WBP_GM_CharacterOverview_C" then
+        return { overview }
+    end
+    if class:match("^WBP_") then
+        return {}
+    end
+    local items = {}
+    for i, id in ipairs(owned) do
+        items[i] = item(id)
+    end
+    return items
+end
+
+function describe()
+    local worn, equipped, sorted = {}, {}, { table.unpack(passives) }
+    for _, id in pairs(pictos) do
+        worn[#worn + 1] = id
+    end
+    for i = 0, #slots do
+        if slots[i] then
+            equipped[#equipped + 1] = slots[i]
+        end
+    end
+    table.sort(worn)
+    table.sort(sorted)
+    return {
+        weapon = weapon,
+        pictos = table.concat(worn, ","),
+        passives = table.concat(sorted, ","),
+        skills = table.concat(equipped, ","),
+    }
+end
+
+folders = {}
+-- "WinGDK" in the Game Pass version.
+binaries_name = "Win64"
+IterateGameDirectories = function()
+    local mods = { BuildManager = { Builds = folders } }
+    return { Game = { Binaries = { [binaries_name] = { ue4ss = { Mods = mods } } } } }
+end
+
+-- Point the fake game's folder listing at a real folder, read afresh each time.
+function list_folder(character, folder)
+    folders.__absolute_path = folder:match("^(.*)[/\\][^/\\]+$")
+    folders[character] = setmetatable({}, {
+        __index = function(_, key)
+            if key ~= "__files" then
+                return nil
+            end
+            local files = {}
+            for i, path in ipairs(scan(folder)) do
+                files[i] = { __name = path:match("[^\\/]+$"), __absolute_path = path }
+            end
+            return files
+        end,
+    })
+end
+
+-- The player arrives in the world.
+function start()
+    hooks["/Script/Engine.PlayerController:ClientRestart"]()
+    frames()
+end
+
+-- The game starts up a level.
+function enter_world(level)
+    world_started(wrap({
+        GetFullName = function()
+            return "GameStateBase /Game/Levels/" .. level .. ":PersistentLevel.GameState"
+        end,
+    }))
+end
+
+-- The title screen's level starts, and then the screen itself appears.
+local title
+function show_title()
+    enter_world("UI/MainMenu/Level_MainMenu.Level_MainMenu")
+    title = title or fake_widget("WBP_MM_TitleScreen_C")
+    fire("WBP_MM_TitleScreen_C:BP_OnActivated", title)
+end
+
+-- The game calls a widget's function, then carries on for a few frames.
+function fire(event, object)
+    for path, callback in pairs(hooks) do
+        if path:sub(-#event) == event then
+            callback(wrap(object))
+        end
+    end
+    frames()
+end
+
+function show_overview()
+    fire("WBP_GM_CharacterOverview_C:BPI_LoadCharacter", overview)
+end

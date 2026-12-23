@@ -1,0 +1,16 @@
+{
+  "name": "Unowned picto",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [
+      "NoSuchPicto"
+    ],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

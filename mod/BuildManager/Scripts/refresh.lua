@@ -1,0 +1,27 @@
+-- Redraws the open character page or party screen, so it shows what apply changed.
+
+local game = require("game")
+
+local CARDS = { "", "_1", "_2", "_3", "_4" }
+
+local function redraw_cards(page)
+    for _, suffix in ipairs(CARDS) do
+        local card = page["WBP_TeamCard_CharacterStatus" .. suffix]
+        if card:IsValid() and card.CharacterData:IsValid() then
+            card:LoadCharacter(card.CharacterData)
+        end
+    end
+end
+
+return function()
+    local page, shown = game.find_open_page()
+    if page then
+        -- Reload with the character it is already showing, so it never switches.
+        page:BPI_LoadCharacter(shown)
+        return
+    end
+    local party = game.find_party_page()
+    if party then
+        redraw_cards(party)
+    end
+end

@@ -1,0 +1,58 @@
+Everything typed or uploaded on the Nexus page. The zip is the one attached to the matching
+GitHub release.
+
+=== Page ===
+
+Short description
+Save, load and share builds for one character or the whole party, from the game's own menus.
+
+Description
+Build Manager lets you keep named builds (weapon, Pictos, Luminas and skills) and swap between
+them in a click.
+
+- A Builds button on each character's overview: load, save or delete builds.
+- A Party Builds button on the party screen: dress several characters at once. Pictos can
+  change hands between them.
+- Builds are small text files you can edit and share.
+- A build that cannot be worn in full is not offered: Failed Loads lists it and says why.
+- Mouse, keyboard and controller.
+- A notice at the title screen says it is loaded. It and party builds can each be turned off
+  in settings.json.
+- Ships with one build, Empty, which takes off all Pictos, Luminas and skills.
+
+It does not change who is in your party, and it only equips things you already have.
+
+Back up your save before using any mod.
+
+Requirements
+UE4SS for Clair Obscur: https://www.nexusmods.com/clairobscurexpedition33/mods/630
+
+Install
+Use Vortex, or put the BuildManager folder in Sandfall/Binaries/Win64/ue4ss/Mods
+(WinGDK instead of Win64 on Game Pass).
+
+Tested on the Steam version. The Game Pass version is untested; reports welcome.
+
+Source and licence (GPL-3.0-or-later)
+https://github.com/frankiethekneeman/e33-build-manager
+
+Credits
+rxi/json.lua (MIT).
+
+=== File ===
+
+Name: Build Manager
+Version: 1.0.0
+File description: Unpacks to a BuildManager folder for UE4SS's Mods folder. Works with Vortex.
+
+=== Changelog, 1.0.0 ===
+
+First release.
+
+=== Images, in this order; the first is the main one ===
+
+screenshots/character-screen.png   The Builds button on a character's screen
+screenshots/lune-builds.png        Lune's builds. Files that can't be worn are under Failed Loads
+screenshots/maelle-builds.png      Maelle's builds
+screenshots/party-screen.png       The Party Builds button on the party screen
+screenshots/party-builds.png       Party builds

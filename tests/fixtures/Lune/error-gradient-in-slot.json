@@ -1,0 +1,15 @@
+{
+  "name": "Gradient in slot",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire",
+      "Tremor"
+    ]
+  }
+}

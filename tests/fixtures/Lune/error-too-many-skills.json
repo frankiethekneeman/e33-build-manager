@@ -1,0 +1,20 @@
+{
+  "name": "Too many skills",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire",
+      "Immolation",
+      "IceGust",
+      "Mayhem",
+      "Electrify",
+      "Rebirth",
+      "HealingLight"
+    ]
+  }
+}

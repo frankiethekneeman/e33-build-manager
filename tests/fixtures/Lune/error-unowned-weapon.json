@@ -1,0 +1,14 @@
+{
+  "name": "Unowned weapon",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "NoSuchWeapon",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

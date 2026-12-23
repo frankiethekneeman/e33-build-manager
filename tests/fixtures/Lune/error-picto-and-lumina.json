@@ -1,0 +1,16 @@
+{
+  "name": "Picto and lumina",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [
+      "AutoShell"
+    ],
+    "luminas": [
+      "AutoShell"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

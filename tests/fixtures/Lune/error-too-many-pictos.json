@@ -1,0 +1,19 @@
+{
+  "name": "Too many pictos",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [
+      "AutoShell",
+      "CounterUpdragdeA",
+      "InitialAp+1D",
+      "Dodger"
+    ],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

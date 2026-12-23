@@ -1,0 +1,16 @@
+{
+  "name": "Worn picto",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [
+      "ProtectingHeal"
+    ],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Unmastered lumina",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker",
+      "TimeTint"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

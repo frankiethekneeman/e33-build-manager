@@ -1,0 +1,15 @@
+{
+  "name": "Other characters skill",
+  "character": "Lune",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire",
+      "BadOmen"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Wrong character",
+  "character": "Sciel",
+  "loadout": {
+    "weapon": "Coralim",
+    "pictos": [],
+    "luminas": [
+      "SimpleBreaker"
+    ],
+    "skills": [
+      "Wildfire"
+    ]
+  }
+}

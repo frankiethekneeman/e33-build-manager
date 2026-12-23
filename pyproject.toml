@@ -1,0 +1,55 @@
+# The mod is Lua. Python only tests it, against a stand-in for the game, and zips it.
+[project]
+name = "build-manager"
+version = "1.0.0"
+description = "Tests and release tooling for the Build Manager mod"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.14"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "lupa>=2.9",
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+    "types-lupa>=2.9.0.20261220",
+]
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+files = ["tools", "tests"]
+mypy_path = "tools"
+
+[tool.ruff]
+line-length = 100
+src = ["tools"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D203", # conflicts with D211; ruff requires picking one
+    "D213", # conflicts with D212; ruff requires picking one
+    "COM812", # conflicts with the ruff formatter
+    "CPY001", # the licence is stated once, in LICENSE and the README
+    "TC003", # tiny scripts with no import cycles, so type-only import blocks buy nothing
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "S101", # pytest is built on bare assert
+    "D", # test names state the contract
+    "PLR2004", # literal expected values are the point of a test
+    "INP001", # pytest finds these without a package
+]
+"tools/*" = [
+    "INP001", # a folder of scripts, not a package
+    "T201", # printing is how a script answers
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["tools"]
+addopts = "--cov=tools --cov-report=term-missing --cov-fail-under=95"
+filterwarnings = ["error"]

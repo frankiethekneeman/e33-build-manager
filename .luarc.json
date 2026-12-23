@@ -1,0 +1,9 @@
+{
+  "runtime.version": "Lua 5.4",
+  "workspace.library": ["meta"],
+  "workspace.ignoreDir": [
+    "tests",
+    "mod/BuildManager/Scripts/json.lua",
+    ".venv"
+  ]
+}

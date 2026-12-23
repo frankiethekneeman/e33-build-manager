@@ -1,0 +1,377 @@
+-- The build menu, made out of the game's own windows: those for its Lumina sets, and the
+-- one that asks you to confirm.
+
+local game = require("game")
+
+local SETS = "/Game/UI/Widgets/InGame_Menu/GearSets/PassiveEffectsSets/"
+local HELPERS = "/Game/UI/FL_UIHelpers"
+local KEYBOARD_ART = "/Game/UI/Resources/Textures/Generic/Inputs/KeyboardMouse/"
+-- ESlateVisibility: seen, and not in the way of the mouse.
+local SEEN = 3
+-- ESlateVisibility: seen, itself no target for the mouse, though what is inside it is.
+local SEEN_AROUND = 4
+local ACTIONS = "/Game/UI/CommonUI/DataTables/DT_CommonUIActionComposite.DT_CommonUIActionComposite"
+-- The E_ModalStandardButton the game passes, held down to confirm, to delete a Lumina set.
+local DELETE_BUTTONS = 2
+local LIBRARY = "/Script/UMG.Default__WidgetBlueprintLibrary"
+local COLLAPSED, CENTRE, BOTTOM = 1, 2, 3
+-- EHorizontalAlignment
+local LEFTWARD = 1
+local COLUMNS = 2
+-- The game's text that wraps, the body style to give it in place of its heading one, and
+-- where it sits under a banner.
+local TEXT = "/Game/UI/Widgets/CommonElements/ScalingText/"
+local BODY = "/Game/UI/Resources/Styles/Text/Body/CTS_B2"
+local NOTE_WIDTH = 850
+local NOTE_PADDING = { Left = 20, Top = 0, Right = 0, Bottom = 16 }
+-- EDescendantScrollDestination
+local TOP = 1
+local TOAST = "/Game/UI/Widgets/CommonElements/ToastNotification/"
+-- How long the toast holds between fading in and out. The card's own half second is too
+-- short to read, the more so while the game is still loading.
+local TOAST_SECONDS = 5
+-- EToastNotificationTheme: the plain one.
+local NEUTRAL = 1
+-- EUINavigation
+local LEFT, RIGHT, UP, DOWN = 0, 1, 2, 3
+
+local widgets = {}
+
+local function make(class, outer)
+    return StaticConstructObject(StaticFindObject("/Script/UMG." .. class), outer)
+end
+
+-- A widget of one of the game's own classes. It may not be loaded yet.
+local function create(folder, name, owner)
+    LoadAsset(folder .. name)
+    local class = StaticFindObject(folder .. name .. "." .. name .. "_C")
+    local player = owner:GetOwningPlayer()
+    return StaticFindObject(LIBRARY):Create(player, class, player)
+end
+
+-- Makes a button's clicks reach us. The game raises its click event alike for the mouse, a
+-- controller and a bound key; we bind it to an engine function that does no harm here, and
+-- main.lua hooks that.
+local function listen(button)
+    button.OnButtonBaseClicked:Add(button, "ForceLayoutPrepass")
+end
+
+-- Borrowed widgets come with their own click handlers: a banner with no saved set behind it
+-- opens Create Set. Remove them, and refuse to show a button that keeps one.
+local function unhook(button)
+    local clicked = button.OnButtonBaseClicked
+    local function count()
+        return #(clicked:GetBindings() or {})
+    end
+    local before = count()
+    clicked:Clear()
+    assert(before > 0 and count() == 0, "could not unhook a button from the game")
+    listen(button)
+end
+
+-- A banner like a saved set's: a name, and a Lumina cost if it has one.
+function widgets.entry(owner, label, cost)
+    local entry = create(SETS, "WBP_PassiveEffectsSetElement", owner)
+    unhook(entry.BaseButton)
+    entry.PassiveEffectsSetName:SetText(FText(label))
+    if cost then
+        entry.LuminaPointCounter.LuminaPointCount:SetText(FText(tostring(cost)))
+    else
+        entry.LuminaPointCounter:SetVisibility(COLLAPSED)
+    end
+    return entry
+end
+
+local function class_of(widget)
+    return widget:GetClass():GetFName():ToString()
+end
+
+-- The first widget of a class, at or inside this one.
+local function find(widget, class)
+    if class_of(widget) == class then
+        return widget
+    end
+    -- Only panels have children; asking anything else fails.
+    local panel, count = pcall(function()
+        return widget:GetChildrenCount()
+    end)
+    for index = 0, (panel and type(count) == "number" and count or 0) - 1 do
+        local found = find(widget:GetChildAt(index), class)
+        if found then
+            return found
+        end
+    end
+end
+
+-- For the game's own blocks of text, headings and button labels alike.
+local function set_text(block, text)
+    block.ContentText = FText(text)
+    block:UpdateText()
+end
+
+-- Replaces the first line of text found inside a widget. Returns whether there was one.
+local function relabel(widget, label)
+    local class = widget:GetClass():GetFName():ToString()
+    if class == "CommonTextBlock" then
+        widget:SetText(FText(label))
+        return true
+    end
+    if class == "WBP_WrappingText_C" then
+        widget.ContentText = FText(label)
+        widget:UpdateText()
+        return true
+    end
+    -- Only panels have children; asking anything else fails.
+    local panel, count = pcall(function()
+        return widget:GetChildrenCount()
+    end)
+    for index = 0, (panel and type(count) == "number" and count or 0) - 1 do
+        if relabel(widget:GetChildAt(index), label) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The game's Lumina Sets button, renamed. It shows the key or controller button that
+-- presses it.
+local function sets_button(owner, label)
+    local opener = create(SETS, "WBP_OpenPassiveEffectsSetModalButton", owner)
+    unhook(opener.InnerButton)
+    assert(relabel(opener.InnerButton.ButtonContent, label), "found no text to rename")
+    return opener
+end
+
+-- Put on a character's overview above the Weapon heading.
+function widgets.opener(overview, label)
+    local grid = overview.WBP_GM_WeaponPictosSlots:GetParent()
+    local opener = sets_button(overview, label)
+    local slot = grid:AddChildToGrid(opener, 0, 0)
+    slot:SetHorizontalAlignment(CENTRE)
+    slot:SetVerticalAlignment(BOTTOM)
+    slot:SetLayer(5)
+    slot:SetPadding({ Left = 0, Top = 0, Right = 0, Bottom = 16 })
+    return opener, opener.InnerButton
+end
+
+-- Put at the bottom left of the party screen, level with its row of key prompts.
+function widgets.party_opener(page, label)
+    -- The screen's root: past the cards' scale box and the grid holding everything. The
+    -- row of prompts hangs from its bottom edge too, so these offsets hold at any size.
+    local root = page.CharacterStatusGrid:GetParent():GetParent():GetParent()
+    local opener = sets_button(page, label)
+    local slot = root:AddChildToOverlay(opener)
+    slot:SetHorizontalAlignment(LEFTWARD)
+    slot:SetVerticalAlignment(BOTTOM)
+    -- 20 is how far in Journal and Inventory sit; the button is taller than a prompt,
+    -- so it hangs a little lower to share the row's middle line.
+    slot:SetPadding({ Left = 20, Top = 0, Right = 0, Bottom = -12 })
+    return opener, opener.InnerButton
+end
+
+-- Says where each direction leads from each banner and from Back.
+function widgets.navigate(entries, back, columns)
+    columns = columns or COLUMNS
+    local function lead(from, direction, to)
+        from:SetNavigationRuleExplicit(direction, to)
+    end
+    for index, entry in ipairs(entries) do
+        local button, column = entry.BaseButton, (index - 1) % columns
+        local function at(other)
+            return entries[other] and entries[other].BaseButton
+        end
+        -- Leading to itself holds focus at an edge instead of letting it wander off.
+        lead(button, LEFT, column > 0 and at(index - 1) or button)
+        lead(button, RIGHT, column < columns - 1 and at(index + 1) or button)
+        lead(button, UP, at(index - columns) or button)
+        lead(button, DOWN, at(index + columns) or back)
+    end
+    lead(back, UP, entries[#entries].BaseButton)
+    for _, direction in ipairs({ LEFT, RIGHT, DOWN }) do
+        lead(back, direction, back)
+    end
+end
+
+function widgets.set_title(window, title)
+    set_text(window.PassiveEffectsSetTitle, title)
+end
+
+local function show(window, depth)
+    window:AddToViewport(depth)
+    -- Activating gives it the game's fade, and its own Back handling.
+    window:ActivateWidget()
+end
+
+-- A Delete button at the left of the window's foot, showing the key or controller button
+-- that presses it. Returns it, or nothing if the window has no such foot.
+function widgets.delete_prompt(window)
+    -- Back is centred in an overlay, with the Select hint at its right.
+    local foot = window.BackButton:GetParent()
+    if not (foot and foot:IsValid() and class_of(foot) == "Overlay") then
+        return game.log("found no place for the Delete prompt")
+    end
+    -- A second set window, never shown, lends its Back button: the same look and size.
+    local spare = create(SETS, "WBP_PassiveEffectsSetManagementModal", window)
+    local button = spare.BackButton
+    unhook(button)
+    button:RemoveFromParent()
+    local slot = foot:AddChildToOverlay(button)
+    slot:SetHorizontalAlignment(LEFTWARD)
+    slot:SetVerticalAlignment(CENTRE)
+    slot:SetPadding({ Left = 32, Top = 0, Right = 0, Bottom = 0 })
+    -- Once it is in place, so that nothing of Back's is put back afterwards.
+    local action =
+        { DataTable = StaticFindObject(ACTIONS), RowName = FName("CommonUI_Navigation_Modal_Delete") }
+    button:SetTriggeringInputAction(action)
+    spare.BackActionBinding:SetupInputBindingParametersFromExternal(FName("None"), action, nil, nil)
+    set_text(spare.BackTextBlock, "Delete")
+    return button, spare.BackActionBinding
+end
+
+-- Shows or hides something that holds buttons.
+function widgets.set_shown(widget, shown)
+    widget:SetVisibility(shown and SEEN_AROUND or COLLAPSED)
+end
+
+function widgets.hide_prompt(prompt)
+    prompt:SetVisibility(COLLAPSED)
+end
+
+function widgets.show_prompt(prompt)
+    prompt:SetVisibility(SEEN)
+end
+
+-- Has a prompt draw itself again, as the game would.
+function widgets.redraw_prompt(prompt)
+    widgets.show_prompt(prompt)
+    prompt:UpdateWidget()
+end
+
+-- Shows a key on one of the game's key prompts, including where the game would show none.
+function widgets.show_key(prompt, key)
+    prompt:SetVisibility(SEEN)
+    prompt.GamepadIconOverlay:SetVisibility(COLLAPSED)
+    prompt.KeyboardKeyOverlay:SetVisibility(SEEN)
+    prompt.UniversalKeyboardKey:SetKey({ KeyName = FName(key) })
+end
+
+function widgets.show_right_mouse(prompt)
+    local art = KEYBOARD_ART .. "HighRes/T_UI_HighRes_RightMouseButton"
+    LoadAsset(art)
+    prompt:SetVisibility(SEEN)
+    prompt.KeyboardKeyOverlay:SetVisibility(COLLAPSED)
+    prompt.GamepadIconOverlay:SetVisibility(SEEN)
+    -- The prompt draws pictures, a controller's or a mouse's, in the first image here.
+    find(prompt.GamepadIconOverlay, "Image"):SetBrushFromTexture(
+        StaticFindObject(art .. ".T_UI_HighRes_RightMouseButton"),
+        false
+    )
+end
+
+-- The game's New Lumina Set window, on screen with nothing wired to it but us.
+function widgets.name_window(owner)
+    local window = create(SETS, "WBP_PassiveEffectsSetCreateModal", owner)
+    unhook(window.ConfirmButton)
+    unhook(window.CancelButton)
+    show(window, 1000)
+    return window
+end
+
+function widgets.set_name(window, name)
+    window.GearSetEditableName:SetSetID(name, 0)
+end
+
+function widgets.typed_name(window)
+    return window.GearSetEditableName.GearSetEditableName:GetText():ToString()
+end
+
+-- Shows the character's Luminas in it, as the game would, and our button and name.
+function widgets.fill_name_window(window, data, name)
+    window:InitializeCreateModal(data)
+    set_text(window.ConfirmTextBlock, "Save Build")
+    widgets.set_name(window, name)
+end
+
+-- The game's own confirmation, made by the call it uses itself. Its buttons are left to do
+-- what they do; its answer is read from it.
+function widgets.confirm_window(owner, title, message, confirm)
+    LoadAsset(HELPERS)
+    local made = {}
+    local helpers = StaticFindObject(HELPERS .. ".Default__FL_UIHelpers_C")
+    helpers:CreateModalWindow(FText(title), FText(message), DELETE_BUTTONS, true, nil, owner, made)
+    local window = made.OutputPin
+    assert(window and window:IsValid(), "the game made no confirmation window")
+    set_text(window.HoldConfirmTextBlock, confirm)
+    return window
+end
+
+-- A set window with a scrolling area where the sets were. Returns both.
+local function set_window(owner, title, count, total)
+    local window = create(SETS, "WBP_PassiveEffectsSetManagementModal", owner)
+    show(window, 1000)
+    widgets.set_title(window, title)
+    window.PassiveEffectsSetCount:SetText(FText(tostring(count)))
+    window.PassiveEffectsSetMaxCount:SetText(FText(tostring(total)))
+
+    local holder = window.PassiveEffectsSetsTileView:GetParent()
+    local scroll = make("ScrollBox", holder)
+    -- Keeps the focused banner in view once there are more than fit. 1 is instantly.
+    scroll:SetScrollWhenFocusChanges(1)
+    holder:SetContent(scroll)
+    return window, scroll
+end
+
+-- The set window holding these entries in place of the sets. Returns the window.
+function widgets.popup(owner, title, count, total, entries)
+    local window, scroll = set_window(owner, title, count, total)
+    listen(window.BackButton)
+    local grid = make("UniformGridPanel", scroll)
+    grid:SetSlotPadding({ Left = 0, Top = 4, Right = 0, Bottom = 4 })
+    for index, entry in ipairs(entries) do
+        grid:AddChildToUniformGrid(entry, (index - 1) // COLUMNS, (index - 1) % COLUMNS)
+    end
+    scroll:AddChild(grid)
+    return window
+end
+
+local function note_under(owner, lines)
+    local note = create(TEXT, "WBP_WrappingText", owner)
+    LoadAsset(BODY)
+    note:SetStyle(StaticFindObject(BODY .. ".CTS_B2_C"))
+    note.TextMaxDesiredWidth = NOTE_WIDTH
+    set_text(note, table.concat(lines, "\n"))
+    return note
+end
+
+-- The set window listing files that cannot be used, each with what is wrong under it.
+-- Returns the window and the banners naming the files.
+function widgets.failures(owner, title, total, failures)
+    local window, scroll = set_window(owner, title, #failures, total)
+    -- Back leads to the list this came from, so the game's own closing is taken off it.
+    unhook(window.BackButton)
+    -- The focused file goes to the top, which puts its reasons in view under it.
+    scroll:SetNavigationDestination(TOP)
+    local entries = {}
+    for index, failure in ipairs(failures) do
+        entries[index] = widgets.entry(owner, failure.file)
+        scroll:AddChild(entries[index])
+        scroll:AddChild(note_under(owner, failure.problems)):SetPadding(NOTE_PADDING)
+    end
+    return window, entries
+end
+
+-- The game's toast card, at the top of the screen in the middle: it does not look like
+-- the notices other mods put in the corners. It fades out and removes itself.
+function widgets.toast(owner, text)
+    local card = create(TOAST, "WBP_ToastCard", owner)
+    card.Duration = TOAST_SECONDS
+    card:AddToViewport(100)
+    card:Init(FText(text), NEUTRAL)
+    -- Position goes first: setting it moves the anchors.
+    card:SetPositionInViewport({ X = 0, Y = 20 }, false)
+    local top = { X = 0.5, Y = 0 }
+    card:SetAnchorsInViewport({ Minimum = top, Maximum = top })
+    card:SetAlignmentInViewport(top)
+end
+
+return widgets
