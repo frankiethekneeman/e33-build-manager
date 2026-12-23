@@ -102,9 +102,8 @@ A party build names each character's build, or one build name for everyone:
 ## Developing
 
 Tools are pinned in `.tool-versions`: run `asdf install`, then `./check.sh`, which is all
-that CI runs. `git config core.hooksPath .githooks` runs it before every push. The tests
-drive the mod's Lua against a stand-in for the game (`tests/fake_ue4ss.lua`). A pushed
-`v<version>` tag makes a release with the zip.
+that CI runs. The tests drive the mod's Lua against a stand-in for the game
+(`tests/fake_ue4ss.lua`). A pushed `v<version>` tag makes a release with the zip.
 
 ## Licence
 
