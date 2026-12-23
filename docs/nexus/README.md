@@ -8,9 +8,7 @@ The mod file to upload is the zip attached to the matching GitHub release.
 | Thing | File |
 |---|---|
 | Short description | [short-description.txt](short-description.txt) |
-| Description | [description.md](description.md) |
-| Requirements | [requirements.md](requirements.md) |
-| Credits | [credits.md](credits.md) |
+| Full description | [description.md](description.md) |
 | Images | [images.md](images.md) |
 | File name | [file-name.txt](file-name.txt) |
 | File version | [version.txt](version.txt) |
