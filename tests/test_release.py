@@ -15,12 +15,18 @@ def _names(archive: Path) -> set[str]:
         return set(zipped.namelist())
 
 
-def test_the_release_holds_the_code_the_shipped_builds_and_the_papers(tmp_path: Path) -> None:
+def test_the_release_holds_the_code_builds_notes_and_licence(tmp_path: Path) -> None:
     scripts = {f"Scripts/{script.name}" for script in _MOD.glob("Scripts/*.lua")}
-    others = {"enabled.txt", "README.md", "LICENSE"}
+    others = {"enabled.txt", "README.txt", "LICENSE"}
     builds = {"Builds/Everyone/empty.json", "Builds/Party/empty.json"}
     expected = {f"BuildManager/{name}" for name in scripts | others | builds}
     assert _names(release.build_release(_ROOT, tmp_path)) == expected
+
+
+def test_the_release_says_who_owns_it_and_under_what_licence(tmp_path: Path) -> None:
+    with zipfile.ZipFile(release.build_release(_ROOT, tmp_path)) as zipped:
+        readme = zipped.read("BuildManager/README.txt").decode()
+    assert "Copyright (C) 2026 frankiethekneeman. GPL-3.0-or-later" in readme
 
 
 def test_the_release_is_named_for_its_version(tmp_path: Path) -> None:
@@ -39,8 +45,7 @@ def test_the_script_says_where_the_zip_is(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     shutil.copytree(_MOD, tmp_path / "mod/BuildManager")
-    for paper in ("README.md", "LICENSE"):
-        shutil.copy(_ROOT / paper, tmp_path / paper)
+    shutil.copy(_ROOT / "LICENSE", tmp_path / "LICENSE")
     monkeypatch.setattr(release, "_ROOT", tmp_path)
     release.main()
     assert Path(capsys.readouterr().out.strip()).is_file()

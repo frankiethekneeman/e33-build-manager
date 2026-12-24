@@ -33,7 +33,7 @@ ignore = [
     "D203", # conflicts with D211; ruff requires picking one
     "D213", # conflicts with D212; ruff requires picking one
     "COM812", # conflicts with the ruff formatter
-    "CPY001", # the licence is stated once, in LICENSE and the README
+    "CPY001", # the licence is stated in LICENSE and the READMEs
     "TC003", # tiny scripts with no import cycles, so type-only import blocks buy nothing
 ]
 
