@@ -1,10 +1,10 @@
-Upload in this order. The first is the main image.
+Upload in this order. The first is the main image. The line above each picture is its title.
 
-1. The Builds button on a character's screen
+1. Builds button on a character's screen
 
    ![The Builds button on a character's screen](../screenshots/character-screen.png)
 
-2. Lune's builds. Files that can't be worn are under Failed Loads
+2. Lune's builds, with Failed Loads
 
    ![Lune's builds](../screenshots/lune-builds.png)
 
@@ -12,7 +12,7 @@ Upload in this order. The first is the main image.
 
    ![Maelle's builds](../screenshots/maelle-builds.png)
 
-4. The Party Builds button on the party screen
+4. Party Builds button on the party screen
 
    ![The Party Builds button on the party screen](../screenshots/party-screen.png)
 
