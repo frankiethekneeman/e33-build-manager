@@ -76,6 +76,13 @@ def test_the_party_screen_gets_one_button(lua: LuaRuntime, mod: Path) -> None:
     assert lua.eval("#party_root.children") == 2
 
 
+def test_controller_focus_skips_the_party_button(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    _start(lua, mod)
+    lua.execute("show_party()")
+    assert lua.eval("party_root.children[2].InnerButton.focusable") is False
+
+
 def test_the_list_offers_the_party_builds_by_name(lua: LuaRuntime, mod: Path) -> None:
     _swap(mod)
     _open(lua, mod)
