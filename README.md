@@ -69,35 +69,8 @@ before updating or removing the mod.
 | `Builds/Everyone/` | Builds any character can wear |
 | `Builds/Party/` | Party builds |
 
-To share a build, send the file; it goes in the same folder on the other side, which you can
-make if it is not there yet. It loads only if they have everything in it.
-
-```json
-{
-  "name": "Boss",
-  "character": "Maelle",
-  "loadout": {
-    "weapon": "...",
-    "pictos": [],
-    "luminas": [],
-    "skills": []
-  }
-}
-```
-
-Items and skills go by the game's internal names. The easy way to get them right is **New
-Build**. A build in `Everyone` has no `character`. A build without a `weapon` keeps the one
-held.
-
-A party build names each character's build, or one build name for everyone:
-
-```json
-{ "name": "Boss", "builds": { "Maelle": "Boss", "Lune": "Boss" } }
-```
-
-```json
-{ "name": "Empty", "everyone": "Empty" }
-```
+To share a build, send the file. [Writing and sharing builds](docs/builds.md) covers the
+format, party builds, and why one might not load.
 
 ## Developing
 

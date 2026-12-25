@@ -27,6 +27,11 @@ Tested on the Steam version. The Game Pass version is untested; reports welcome.
 
 It does not change who is in your party, and it only equips things you already have.
 
+## Writing and sharing builds
+
+Each build is a small JSON file in the mod's Builds folder. To share one, send the file.
+[The guide](https://github.com/frankiethekneeman/e33-build-manager/blob/v{version}/docs/builds.md) covers what goes in it and why one might not load.
+
 ## Requirements
 
 - [UE4SS for Clair Obscur](https://www.nexusmods.com/clairobscurexpedition33/mods/630)
