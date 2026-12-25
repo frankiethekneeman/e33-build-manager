@@ -166,6 +166,9 @@ function widgets.party_opener(page, label)
     -- 20 is how far in Journal and Inventory sit; the button is taller than a prompt,
     -- so it hangs a little lower to share the row's middle line.
     slot:SetPadding({ Left = 20, Top = 0, Right = 0, Bottom = -12 })
+    -- Controller focus that moves on to this button cannot leave it. Its key or a click
+    -- opens the list, as with the one on a character's overview.
+    opener.InnerButton:SetIsFocusable(false)
     return opener, opener.InnerButton
 end
 

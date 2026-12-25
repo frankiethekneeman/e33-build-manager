@@ -465,6 +465,10 @@ local function borrowed_button()
         end,
     })
     button.rules = {}
+    button.focusable = true
+    button.SetIsFocusable = function(_, focusable)
+        button.focusable = focusable
+    end
     button.SetFocus = function()
         focused = button
     end
