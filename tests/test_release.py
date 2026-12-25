@@ -17,7 +17,7 @@ def _names(archive: Path) -> set[str]:
 
 def test_the_release_holds_the_code_builds_notes_and_licence(tmp_path: Path) -> None:
     scripts = {f"Scripts/{script.name}" for script in _MOD.glob("Scripts/*.lua")}
-    others = {"enabled.txt", "README.txt", "LICENSE"}
+    others = {"enabled.txt", "version.txt", "README.txt", "LICENSE"}
     builds = {"Builds/Everyone/empty.json", "Builds/Party/empty.json"}
     expected = {f"BuildManager/{name}" for name in scripts | others | builds}
     assert _names(release.build_release(_ROOT, tmp_path)) == expected
@@ -29,14 +29,14 @@ def test_the_release_says_who_owns_it_and_under_what_licence(tmp_path: Path) -> 
     assert "Copyright (C) 2026 frankiethekneeman. GPL-3.0-or-later" in readme
 
 
-def test_the_release_is_named_for_its_version(tmp_path: Path) -> None:
+def test_the_release_is_named_for_the_mod_alone(tmp_path: Path) -> None:
     archive = release.build_release(_ROOT, tmp_path)
-    assert archive.name == f"BuildManager-{release.read_version(_MOD)}.zip"
+    assert archive.name == "BuildManager.zip"
 
 
 def test_a_mod_without_a_version_is_not_released(tmp_path: Path) -> None:
     mod = Path(shutil.copytree(_MOD, tmp_path / "mod/BuildManager"))
-    (mod / "Scripts/main.lua").write_text("")
+    (mod / "version.txt").write_text("soon\n")
     with pytest.raises(ValueError, match="version"):
         release.build_release(tmp_path, tmp_path)
 

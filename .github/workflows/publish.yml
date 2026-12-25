@@ -1,0 +1,103 @@
+# Sends a published release to Nexus: its zip, and docs/nexus as it was at the release.
+name: Publish to Nexus
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  # The API's id for nexusmods.com/clairobscurexpedition33/mods/1062.
+  NEXUS_MOD_ID: "32792075306022"
+
+# The file and the page are separate jobs so a failed one can be run again alone:
+# running the upload twice would leave two copies of the file on Nexus.
+jobs:
+  file:
+    runs-on: ubuntu-latest
+    environment: nexus
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.asdf
+          key: asdf-${{ runner.os }}-${{ hashFiles('.tool-versions') }}
+      - uses: asdf-vm/actions/install@v4.0.1
+      - id: text
+        run: |
+          python tools/nexus.py
+          cat dist/nexus/upload.txt >> "$GITHUB_OUTPUT"
+      - name: Download the released zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release download "$TAG" --pattern BuildManager.zip --dir dist
+      # Pinned to a commit: it is a beta, and it is handed the API key.
+      - uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUS_FILE_ID }}
+          mod_id: ${{ env.NEXUS_MOD_ID }}
+          filename: dist/BuildManager.zip
+          version: ${{ steps.text.outputs.version }}
+          display_name: ${{ steps.text.outputs.display_name }}
+          description: ${{ steps.text.outputs.description }}
+          changelog: ${{ steps.text.outputs.changelog }}
+          archive_existing_version: true
+          primary_mod_manager_download: true
+          update_mod_version: true
+
+  page:
+    runs-on: ubuntu-latest
+    environment: nexus
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.asdf
+          key: asdf-${{ runner.os }}-${{ hashFiles('.tool-versions') }}
+      - uses: asdf-vm/actions/install@v4.0.1
+      - run: python tools/nexus.py
+      - name: Write the short and full descriptions to the mod page
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: |
+          curl --fail-with-body -X PATCH "https://api.nexusmods.com/v3/mods/$NEXUS_MOD_ID" \
+            -H "apikey: $NEXUSMODS_API_KEY" -H "Content-Type: application/json" \
+            --data @dist/nexus/page.json
+
+  # The check on this pull request waits for "Approve workflows to run" in its merge box.
+  next-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.asdf
+          key: asdf-${{ runner.os }}-${{ hashFiles('.tool-versions') }}
+      - uses: asdf-vm/actions/install@v4.0.1
+      - id: bump
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: python tools/bump.py "$TAG" >> "$GITHUB_OUTPUT"
+      - if: steps.bump.outputs.version
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: start-${{ steps.bump.outputs.version }}
+          title: Start ${{ steps.bump.outputs.version }}
+          commit-message: Start ${{ steps.bump.outputs.version }}
+          body: >-
+            ${{ github.event.release.tag_name }} is released, so the mod moves on.
+            Change the number here if the next one is more than a patch.
+          add-paths: |
+            mod/BuildManager/version.txt
+            docs/nexus/changelog.md
+          sign-commits: true
+          delete-branch: true

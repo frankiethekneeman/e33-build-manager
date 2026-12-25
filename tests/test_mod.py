@@ -808,3 +808,19 @@ def test_builds_are_found_in_the_game_pass_layout(lua: LuaRuntime, scripts: Path
     lua.execute('binaries_name = "WinGDK"')
     _open(lua, scripts, a="Lunerim")
     assert "Lune Builds\n1\n1\na" in _popup(lua)
+
+
+def _log_on_load(lua: LuaRuntime, scripts: Path) -> str:
+    lua.execute("logged = {}; print = function(line) logged[#logged + 1] = line end")
+    _fill(lua, scripts)
+    return str(lua.eval("table.concat(logged)"))
+
+
+def test_loading_logs_the_version_in_version_txt(lua: LuaRuntime, scripts: Path) -> None:
+    (scripts.parent / "version.txt").write_text("9.8.7\n")
+    assert "[BuildManager] 9.8.7 loaded\n" in _log_on_load(lua, scripts)
+
+
+def test_the_mod_loads_without_its_version_file(lua: LuaRuntime, scripts: Path) -> None:
+    (scripts.parent / "version.txt").unlink()
+    assert "[BuildManager] (version unknown) loaded\n" in _log_on_load(lua, scripts)
