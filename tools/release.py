@@ -1,4 +1,4 @@
-"""Zip the mod as it is published: its code, the builds it ships with, and its papers."""
+"""Zip the mod as it is published: its code, the builds it ships with, its notes and licence."""
 
 import re
 import zipfile
@@ -8,7 +8,6 @@ _ROOT = Path(__file__).resolve().parents[1]
 _VERSION = re.compile(r'^local VERSION = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
 # Only these builds ship; a working copy of the mod may hold others.
 _BUILDS = ("Builds/Everyone/empty.json", "Builds/Party/empty.json")
-_PAPERS = ("README.md", "LICENSE")
 
 
 def read_version(mod: Path) -> str:
@@ -23,15 +22,14 @@ def read_version(mod: Path) -> str:
 def build_release(root: Path, destination: Path) -> Path:
     """Write the zip that Vortex installs, or that unpacks into UE4SS's Mods folder."""
     mod = root / "mod/BuildManager"
-    files = ["enabled.txt", *_BUILDS]
+    files = ["enabled.txt", "README.txt", *_BUILDS]
     files += sorted(f"Scripts/{script.name}" for script in mod.glob("Scripts/*.lua"))
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / f"{mod.name}-{read_version(mod)}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
         for file in files:
             zipped.write(mod / file, f"{mod.name}/{file}")
-        for paper in _PAPERS:
-            zipped.write(root / paper, f"{mod.name}/{paper}")
+        zipped.write(root / "LICENSE", f"{mod.name}/LICENSE")
     return archive
 
 
