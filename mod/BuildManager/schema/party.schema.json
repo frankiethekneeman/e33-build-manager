@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Build Manager party build",
+  "description": "Which build each character is to wear.",
+  "type": "object",
+  "required": [
+    "name"
+  ],
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "builds"
+      ]
+    },
+    {
+      "required": [
+        "everyone"
+      ]
+    }
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Where editors find this description of the format. The mod ignores it."
+    },
+    "name": {
+      "type": "string",
+      "description": "The name shown in the list."
+    },
+    "builds": {
+      "type": "object",
+      "description": "Each character, and the name of the build they are to wear.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "everyone": {
+      "type": "string",
+      "description": "One build name, worn by every character you have."
+    }
+  }
+}

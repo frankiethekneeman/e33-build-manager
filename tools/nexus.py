@@ -83,7 +83,9 @@ def write_texts(root: Path, destination: Path, *, releasing: bool = False) -> No
         f"changelog<<END_OF_CHANGELOG\n{changes}\nEND_OF_CHANGELOG\n",
         encoding="utf-8",
     )
-    page = {"summary": summary, "description": to_bbcode(read("description.md"))}
+    # Links on the page lead to the files as they were at this release.
+    page_text = read("description.md").replace("{version}", version)
+    page = {"summary": summary, "description": to_bbcode(page_text)}
     (destination / "page.json").write_text(json.dumps(page), encoding="utf-8")
 
 

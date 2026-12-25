@@ -8,6 +8,8 @@ USE
 YOUR BUILDS
   In the Builds folder here: one folder per character, plus Everyone
   and Party. Back it up before updating or removing the mod.
+  To write or share one:
+  https://github.com/frankiethekneeman/e33-build-manager/blob/v{version}/docs/builds.md
 
 SETTINGS
   settings.json appears once you've reached the title screen.

@@ -65,7 +65,7 @@ local function read_loadout(data)
     return loadout
 end
 
--- Laid out for a person to read and edit.
+-- Laid out for a person to read and edit. The schema line lets an editor check it.
 local function encode(name, character, loadout)
     local function list(values)
         local lines = {}
@@ -77,7 +77,8 @@ local function encode(name, character, loadout)
         end
         return "[\n" .. table.concat(lines, ",\n") .. "\n    ]"
     end
-    local layout = '{\n  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
+    local layout = '{\n  "$schema": "../../schema/build.schema.json",\n'
+        .. '  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
         .. '    "pictos": %s,\n    "luminas": %s,\n    "skills": %s\n  }\n}\n'
     return string.format(
         layout,

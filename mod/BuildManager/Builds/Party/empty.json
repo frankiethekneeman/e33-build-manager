@@ -1,4 +1,5 @@
 {
+  "$schema": "../../schema/party.schema.json",
   "name": "Empty",
   "everyone": "Empty"
 }
