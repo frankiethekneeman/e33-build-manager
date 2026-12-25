@@ -62,7 +62,6 @@ def test_a_version_without_changes_is_refused() -> None:
 
 def _project(tmp_path: Path, texts: dict[str, str] | None = None) -> Path:
     files = {
-        "version.txt": "1.0.0\n",
         "changelog.md": "## 1.0.0\n\nFirst release.\n",
         "file-name.txt": "Build Manager\n",
         "file-description.txt": "Unpacks.\n",
@@ -72,8 +71,8 @@ def _project(tmp_path: Path, texts: dict[str, str] | None = None) -> Path:
     (tmp_path / "docs/nexus").mkdir(parents=True)
     for name, text in files.items():
         (tmp_path / "docs/nexus" / name).write_text(text)
-    (tmp_path / "mod/BuildManager/Scripts").mkdir(parents=True)
-    (tmp_path / "mod/BuildManager/Scripts/main.lua").write_text('local VERSION = "1.0.0"\n')
+    (tmp_path / "mod/BuildManager").mkdir(parents=True)
+    (tmp_path / "mod/BuildManager/version.txt").write_text("1.0.0\n")
     return tmp_path
 
 
@@ -98,7 +97,6 @@ def test_the_page_text_is_written_as_the_request_nexus_takes(tmp_path: Path) -> 
 @pytest.mark.parametrize(
     ("texts", "complaint"),
     [
-        ({"version.txt": "0.9.0\n"}, "version.txt"),
         ({"file-description.txt": "x" * 256}, "file description"),
         ({"short-description.txt": "x" * 351}, "short description"),
     ],

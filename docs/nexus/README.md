@@ -9,7 +9,7 @@ done by hand.
 | Short description | [short-description.txt](short-description.txt) | CI |
 | Full description | [description.md](description.md) | CI |
 | File name | [file-name.txt](file-name.txt) | CI |
-| File version | [version.txt](version.txt) | CI |
+| File version | [version.txt](../../mod/BuildManager/version.txt), which ships with the mod | CI |
 | File description | [file-description.txt](file-description.txt) | CI |
 | Changelog | [changelog.md](changelog.md) | CI |
 | Images | [images.md](images.md) | By hand |
@@ -25,7 +25,7 @@ All of this works in a browser.
 3. Read the draft, then publish it. That creates the tag and sends the release to Nexus.
 4. Publishing also opens a "Start <version>" pull request, moving on to the next patch. In
    its merge box choose "Approve workflows to run", then merge. For a bigger step, change
-   the number in `main.lua`, `version.txt` and the `changelog.md` heading.
+   the number in `version.txt` and the `changelog.md` heading.
 
 The page text goes out as it was at the release, so it never describes what is not in the
 file. A correction between releases is made on the Nexus site and here too, or the next

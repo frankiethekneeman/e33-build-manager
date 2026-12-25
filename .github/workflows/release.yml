@@ -25,8 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The checks above fail unless this is the version the mod gives.
-          version="$(cat docs/nexus/version.txt)"
+          version="$(cat mod/BuildManager/version.txt)"
           tag="v$version"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
             echo "$tag exists already: give the mod a new version" >&2

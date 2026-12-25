@@ -11,23 +11,15 @@ _CHANGELOG = "## 1.0.9\n\nFirst.\n"
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     (tmp_path / "docs/nexus").mkdir(parents=True)
-    (tmp_path / "docs/nexus/version.txt").write_text("1.0.9\n")
     (tmp_path / "docs/nexus/changelog.md").write_text(_CHANGELOG)
-    (tmp_path / "mod/BuildManager/Scripts").mkdir(parents=True)
-    (tmp_path / "mod/BuildManager/Scripts/main.lua").write_text(
-        '-- The mod.\nlocal VERSION = "1.0.9"\nprint(VERSION)\n'
-    )
+    (tmp_path / "mod/BuildManager").mkdir(parents=True)
+    (tmp_path / "mod/BuildManager/version.txt").write_text("1.0.9\n")
     return tmp_path
 
 
 def test_releasing_the_current_version_moves_the_mod_to_the_next_patch(project: Path) -> None:
     bump.start_next(project, "1.0.9")
     assert read_version(project / "mod/BuildManager") == "1.0.10"
-
-
-def test_releasing_the_current_version_moves_version_txt_too(project: Path) -> None:
-    bump.start_next(project, "1.0.9")
-    assert (project / "docs/nexus/version.txt").read_text() == "1.0.10\n"
 
 
 def test_releasing_the_current_version_opens_an_empty_changelog_section(project: Path) -> None:

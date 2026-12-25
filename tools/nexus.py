@@ -68,7 +68,6 @@ def write_texts(root: Path, destination: Path, *, releasing: bool = False) -> No
         return (texts / name).read_text(encoding="utf-8").strip()
 
     version = read_version(root / "mod/BuildManager")
-    _require(read("version.txt") == version, f"version.txt does not say {version}")
     description = " ".join(read("file-description.txt").split())
     _require(len(description) <= _FILE_DESCRIPTION_LIMIT, "file description is too long")
     summary = " ".join(read("short-description.txt").split())

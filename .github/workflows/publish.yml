@@ -97,8 +97,7 @@ jobs:
             ${{ github.event.release.tag_name }} is released, so the mod moves on.
             Change the number here if the next one is more than a patch.
           add-paths: |
-            mod/BuildManager/Scripts/main.lua
-            docs/nexus/version.txt
+            mod/BuildManager/version.txt
             docs/nexus/changelog.md
           sign-commits: true
           delete-branch: true

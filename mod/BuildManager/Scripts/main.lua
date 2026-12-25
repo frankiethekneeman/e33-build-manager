@@ -1,14 +1,26 @@
 -- Connects the game's events to menu.lua. Nothing runs on a timer.
 
+local folder = require("folder")
 local menu = require("menu")
 
-local VERSION = "1.0.1"
 local TAG = "[BuildManager] "
 local UI = "/Game/UI/Widgets/"
 -- widgets.lua binds our buttons' click events to this.
 local CLICKED = "/Script/UMG.Widget:ForceLayoutPrepass"
 -- The player is in the world by now, so the menus' classes can be loaded.
 local READY = "/Script/Engine.PlayerController:ClientRestart"
+
+-- version.txt is the one place the version is written. It is only logged here, so failing
+-- to read it must not stop the mod.
+local function version()
+    local read, found = pcall(function()
+        local file = assert(io.open(folder.beside("version.txt"), "r"))
+        local line = file:read("l")
+        file:close()
+        return line
+    end)
+    return read and found or "(version unknown)"
+end
 
 -- Call only on the game thread.
 local function run(call, ...)
@@ -143,4 +155,4 @@ RegisterKeyBind(Key.ESCAPE, function()
         after("escape_pressed")
     end)
 end)
-print(TAG .. VERSION .. " loaded\n")
+print(TAG .. version() .. " loaded\n")

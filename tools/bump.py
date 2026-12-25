@@ -19,8 +19,7 @@ def start_next(root: Path, released: str) -> str | None:
         return None
     major, minor, patch = released.split(".")
     following = f"{major}.{minor}.{int(patch) + 1}"
-    _rewrite(mod / "Scripts/main.lua", f'VERSION = "{released}"', f'VERSION = "{following}"')
-    _rewrite(root / "docs/nexus/version.txt", released, following)
+    _rewrite(mod / "version.txt", released, following)
     # Above the newest section, for the changes to be listed in as they are made.
     _rewrite(root / "docs/nexus/changelog.md", "## ", f"## {following}\n\n## ")
     return following
