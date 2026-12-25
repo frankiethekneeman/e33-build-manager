@@ -1,5 +1,6 @@
 """Turn the Nexus page's text in docs/nexus into what CI sends to Nexus."""
 
+import argparse
 import json
 import re
 from pathlib import Path
@@ -40,9 +41,13 @@ def to_bbcode(markdown: str) -> str:
 
 def read_changes(changelog: str, version: str) -> str:
     """Take one version's section, as the plain lines Nexus lists."""
-    sections = dict(
-        section.split("\n", 1) for section in re.split(r"^## ", changelog, flags=re.MULTILINE)[1:]
-    )
+    sections = {
+        title.strip(): body
+        for title, _, body in (
+            section.partition("\n")
+            for section in re.split(r"^## ", changelog, flags=re.MULTILINE)[1:]
+        )
+    }
     if version not in sections:
         message = f"changelog.md says nothing about {version}"
         raise ValueError(message)
@@ -55,7 +60,7 @@ def _require(holds: bool, complaint: str) -> None:  # noqa: FBT001 - reads as an
         raise ValueError(complaint)
 
 
-def write_texts(root: Path, destination: Path) -> None:
+def write_texts(root: Path, destination: Path, *, releasing: bool = False) -> None:
     """Write `upload.txt`, step outputs for the upload, and `page.json`, the page edit."""
     texts = root / "docs/nexus"
 
@@ -69,6 +74,8 @@ def write_texts(root: Path, destination: Path) -> None:
     summary = " ".join(read("short-description.txt").split())
     _require(len(summary) <= _SUMMARY_LIMIT, "short description is too long")
     changes = read_changes(read("changelog.md"), version)
+    # A version just started has nothing to list yet, which is only wrong for a release.
+    _require(bool(changes) or not releasing, f"changelog.md says nothing about {version}")
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "upload.txt").write_text(
         f"version={version}\n"
@@ -81,9 +88,12 @@ def write_texts(root: Path, destination: Path) -> None:
     (destination / "page.json").write_text(json.dumps(page), encoding="utf-8")
 
 
-def main() -> None:
+def main(arguments: list[str] | None = None) -> None:
     """Write the texts into dist/nexus/."""
-    write_texts(_ROOT, _ROOT / "dist/nexus")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--releasing", action="store_true", help="require changes to be listed")
+    options = parser.parse_args(arguments)
+    write_texts(_ROOT, _ROOT / "dist/nexus", releasing=options.releasing)
 
 
 if __name__ == "__main__":

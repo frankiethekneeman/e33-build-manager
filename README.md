@@ -103,8 +103,8 @@ A party build names each character's build, or one build name for everyone:
 
 Tools are pinned in `.tool-versions`: run `asdf install`, then `./check.sh`, which is all
 that CI runs. The tests drive the mod's Lua against a stand-in for the game
-(`tests/fake_ue4ss.lua`). A pushed `v<version>` tag makes a release with the zip and publishes it to Nexus
-([docs/nexus](docs/nexus/README.md)).
+(`tests/fake_ue4ss.lua`). Releases are drafted by the Release action; publishing the draft
+sends it to Nexus ([docs/nexus](docs/nexus/README.md)).
 
 ## Licence
 

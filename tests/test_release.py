@@ -23,9 +23,9 @@ def test_the_release_holds_the_code_the_shipped_builds_and_the_papers(tmp_path: 
     assert _names(release.build_release(_ROOT, tmp_path)) == expected
 
 
-def test_the_release_is_named_for_its_version(tmp_path: Path) -> None:
+def test_the_release_is_named_for_the_mod_alone(tmp_path: Path) -> None:
     archive = release.build_release(_ROOT, tmp_path)
-    assert archive.name == f"BuildManager-{release.read_version(_MOD)}.zip"
+    assert archive.name == "BuildManager.zip"
 
 
 def test_a_mod_without_a_version_is_not_released(tmp_path: Path) -> None:

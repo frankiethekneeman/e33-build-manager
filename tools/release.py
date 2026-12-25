@@ -25,8 +25,10 @@ def build_release(root: Path, destination: Path) -> Path:
     mod = root / "mod/BuildManager"
     files = ["enabled.txt", *_BUILDS]
     files += sorted(f"Scripts/{script.name}" for script in mod.glob("Scripts/*.lua"))
+    # Refuses a mod that does not say its version, though the zip's name leaves it out.
+    read_version(mod)
     destination.mkdir(parents=True, exist_ok=True)
-    archive = destination / f"{mod.name}-{read_version(mod)}.zip"
+    archive = destination / f"{mod.name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
         for file in files:
             zipped.write(mod / file, f"{mod.name}/{file}")

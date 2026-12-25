@@ -1,0 +1,41 @@
+# Run by hand. It drafts the release; publishing the draft creates the tag and starts publish.yml.
+name: Release
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.asdf
+          key: asdf-${{ runner.os }}-${{ hashFiles('.tool-versions') }}
+      - uses: asdf-vm/actions/install@v4.0.1
+      - run: ./check.sh
+      - run: python tools/nexus.py --releasing
+      - name: Draft the release, in place of an earlier draft of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The checks above fail unless this is the version the mod gives.
+          version="$(cat docs/nexus/version.txt)"
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag exists already: give the mod a new version" >&2
+            exit 1
+          fi
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release delete "$tag" --yes
+          fi
+          # The commit is named so that the tag lands on what the zip was built from,
+          # whatever has been merged by the time the draft is published.
+          gh release create "$tag" dist/BuildManager.zip \
+            --draft --target "$GITHUB_SHA" --title "$tag" --generate-notes

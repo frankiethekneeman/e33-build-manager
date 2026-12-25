@@ -3,15 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
 
 permissions:
   contents: read
-
-env:
-  # The API's id for nexusmods.com/clairobscurexpedition33/mods/1062.
-  NEXUS_MOD_ID: "32792075306022"
 
 jobs:
   check:
@@ -24,77 +19,3 @@ jobs:
           key: asdf-${{ runner.os }}-${{ hashFiles('.tool-versions') }}
       - uses: asdf-vm/actions/install@v4.0.1
       - run: ./check.sh
-      # Only a release needs the zip and the Nexus text kept.
-      - uses: actions/upload-artifact@v7.0.2
-        if: startsWith(github.ref, 'refs/tags/v')
-        with:
-          name: BuildManager
-          path: |
-            dist/*.zip
-            dist/nexus/*
-          if-no-files-found: error
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: check
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: BuildManager
-          path: dist
-      - name: Publish the zip, if the tag is the version it holds
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          zip="dist/BuildManager-${TAG#v}.zip"
-          test -f "$zip"
-          gh release create "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
-
-  # The file and the page are separate jobs so a failed one can be run again alone:
-  # running the upload twice would leave two copies of the file on Nexus.
-  nexus-file:
-    needs: release
-    runs-on: ubuntu-latest
-    environment: nexus
-    steps:
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: BuildManager
-          path: dist
-      - id: text
-        run: cat dist/nexus/upload.txt >> "$GITHUB_OUTPUT"
-      # Pinned to a commit: it is a beta, and it is handed the API key.
-      - uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
-        with:
-          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: ${{ vars.NEXUS_FILE_ID }}
-          mod_id: ${{ env.NEXUS_MOD_ID }}
-          filename: dist/BuildManager-${{ steps.text.outputs.version }}.zip
-          version: ${{ steps.text.outputs.version }}
-          display_name: ${{ steps.text.outputs.display_name }}
-          description: ${{ steps.text.outputs.description }}
-          changelog: ${{ steps.text.outputs.changelog }}
-          archive_existing_version: true
-          primary_mod_manager_download: true
-          update_mod_version: true
-
-  nexus-page:
-    needs: release
-    runs-on: ubuntu-latest
-    environment: nexus
-    steps:
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: BuildManager
-          path: dist
-      - name: Write the short and full descriptions to the mod page
-        env:
-          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
-        run: |
-          curl --fail-with-body -X PATCH "https://api.nexusmods.com/v3/mods/$NEXUS_MOD_ID" \
-            -H "apikey: $NEXUSMODS_API_KEY" -H "Content-Type: application/json" \
-            --data @dist/nexus/page.json

@@ -2,7 +2,7 @@
 
 local menu = require("menu")
 
-local VERSION = "1.0.0"
+local VERSION = "1.0.1"
 local TAG = "[BuildManager] "
 local UI = "/Game/UI/Widgets/"
 -- widgets.lua binds our buttons' click events to this.

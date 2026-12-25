@@ -115,10 +115,28 @@ def test_the_script_writes_the_repository_text_into_dist(
 ) -> None:
     project = _project(tmp_path)
     monkeypatch.setattr(nexus, "_ROOT", project)
-    nexus.main()
+    nexus.main([])
     assert (project / "dist/nexus/page.json").is_file()
 
 
 def test_the_repository_text_is_ready_to_publish(tmp_path: Path) -> None:
     nexus.write_texts(_ROOT, tmp_path)
     assert (tmp_path / "upload.txt").is_file()
+
+
+def test_a_version_nothing_is_written_about_yet_has_no_changes() -> None:
+    assert nexus.read_changes("## 1.0.1\n", "1.0.1") == ""
+
+
+def test_a_release_without_changes_is_refused(tmp_path: Path) -> None:
+    project = _project(tmp_path, {"changelog.md": "## 1.0.0\n"})
+    with pytest.raises(ValueError, match="nothing about 1"):
+        nexus.write_texts(project, tmp_path, releasing=True)
+
+
+def test_the_script_holds_a_release_to_having_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(nexus, "_ROOT", _project(tmp_path, {"changelog.md": "## 1.0.0\n"}))
+    with pytest.raises(ValueError, match="nothing about 1"):
+        nexus.main(["--releasing"])
