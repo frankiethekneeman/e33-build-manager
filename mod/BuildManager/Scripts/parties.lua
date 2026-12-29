@@ -21,11 +21,6 @@ local parties = {}
 ---@field build string the name of the build they are to wear
 ---@field loadout Loadout? that build's, once it has been found
 
---- A party build that can be used.
----@class Party
----@field name string
----@field path string
-
 ---@param build string a build's name
 ---@return PartyMember[] members every character the player has, each to wear it
 local function everyone(build)
@@ -135,6 +130,11 @@ local function read_valid(path)
     end
     return nil, game.reject(path, problems)
 end
+
+--- A party build that can be used.
+---@class Party
+---@field name string
+---@field path string
 
 ---@return Party[] usable
 ---@return Failure[] failures

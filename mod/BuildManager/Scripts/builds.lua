@@ -7,13 +7,6 @@ local validate = require("validate")
 
 local builds = {}
 
---- A build a character can use.
----@class Build
----@field name string
----@field path string the file's full path
----@field shared boolean whether it is in the Everyone folder
----@field cost integer the Lumina points it takes
-
 --- Reads a build file and checks that the character can use it.
 ---@param character string internal name
 ---@param path string the build file's full path

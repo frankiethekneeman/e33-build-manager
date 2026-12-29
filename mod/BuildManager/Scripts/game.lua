@@ -29,52 +29,6 @@ game.GRADIENT = 2
 -- Where the game keeps the enumeration of elements, which skills and weapons both use.
 game.ELEMENT = "/Game/Gameplay/ElementalTypes/EAttackType.EAttackType"
 
---- The data object of one of the player's characters (BP_CharacterData_C): their level,
---- attributes, gear and skills.
----@alias CharacterData UObject
-
---- One owned weapon or Picto (BP_ItemInstance_Gear_C), with its own level. Its
---- ItemDefinitionID is the internal name that files use for it.
----@alias Item UObject
-
---- What a character has on, as a build file gives it. All names are the game's internal ones.
----@class Loadout
----@field weapon string? without one, a character keeps the weapon they hold
----@field pictos string[] in slot order
----@field luminas string[] only those the player chose: a worn Picto's is not listed
----@field skills string[] in slot order; Gradient Attacks take no slot
-
---- A file that cannot be used, and why.
----@class Failure
----@field file string the file's name, without its folder
----@field problems string[] each a line to show the player
-
---- One thing a character has equipped.
----@class GearPiece
----@field kind integer E_jRPG_ItemType, such as game.WEAPON or game.PICTO
----@field index integer which slot of that kind, counted from 0
----@field id string the item's internal name
----@field item Item
-
---- A character the player has.
----@class Member
----@field id string internal name, such as "Lune"
----@field data CharacterData
-
---- A pile of one thing in the inventory.
----@class Stack
----@field name string as the game shows it
----@field amount integer how many are held
-
---- A passive effect: what a Picto, Lumina or weapon does. Whoever lists one adds or drops
---- fields to suit.
----@class Passive
----@field name string?
----@field description string without styling, one effect to a line
----@field id string?
----@field cost integer? Lumina points
----@field unlockLevel integer? the weapon level that unlocks it
-
 --- An error's message, without where in our code it arose.
 ---@param problem any what pcall gave when it failed
 ---@return string
@@ -284,6 +238,11 @@ function game.skill_points(data)
     return system.SkillPointsFromLeveling + system.SkillPointsFromItems - system.CurrentlyUsedSkillPoints
 end
 
+--- A character the player has.
+---@class Member
+---@field id string internal name, such as "Lune"
+---@field data CharacterData
+
 --- Each character the player has, once.
 ---@return Member[]
 function game.list_roster()
@@ -307,6 +266,13 @@ function game.find_character(name)
         end
     end
 end
+
+--- One thing a character has equipped.
+---@class GearPiece
+---@field kind integer E_jRPG_ItemType, such as game.WEAPON or game.PICTO
+---@field index integer which slot of that kind, counted from 0
+---@field id string the item's internal name
+---@field item Item
 
 --- Everything the character has equipped, in no particular order.
 ---@param data CharacterData

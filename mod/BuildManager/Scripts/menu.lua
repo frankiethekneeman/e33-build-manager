@@ -18,36 +18,6 @@ local ACCEPTED = 1
 
 local menu = {}
 
----@alias WindowKind "list"|"name"|"delete"|"party"|"failures"
-
---- What pressing one of our buttons does.
----@class Action
----@field call string "toggle", "export", or the name of one of CALLS
----@field build Build? for "pick": the build on the banner
----@field path string? for "wear": the party file
----@field title string? for "failures": the heading of the window it leads to
----@field failures Failure[]? for "failures"
----@field total integer? for "failures": how many files there are, usable and not
----@field ring UObject? for "export": the ring that fills as the button is held
-
---- A window of ours that is on screen. What it holds beyond the first four fields follows
---- from its kind.
----@class Window
----@field kind WindowKind
----@field character string? nil for one of the party screen's
----@field widget UObject
----@field buttons string[] full names of the buttons given an Action while it is up
----@field focusable UObject[]? every button in it that can have focus
----@field focused UObject? the button that focus is given back to
----@field by_key boolean? a key is steering, though the game may not say so yet
----@field title string? "list": its heading
----@field items { button: UObject, build: Build? }[]? "list": each banner, with its build
----@field delete UObject? "list": the Delete button
----@field prompt UObject? "list": the Delete button's key prompt
----@field deleting boolean? "list": whether the next pick deletes
----@field name string? "name": the last name typed that can be used
----@field build Build? "delete": the build in question
-
 -- Our button on each screen that has one, what each of our buttons does, and the window
 -- on screen, if any.
 ---@type table<string, UObject>
@@ -93,6 +63,26 @@ local function close()
     dismiss(widget)
 end
 
+---@alias WindowKind "list"|"name"|"delete"|"party"|"failures"
+
+--- A window of ours that is on screen. What it holds beyond the first four fields follows
+--- from its kind.
+---@class Window
+---@field kind WindowKind
+---@field character string? nil for one of the party screen's
+---@field widget UObject
+---@field buttons string[] full names of the buttons given an Action while it is up
+---@field focusable UObject[]? every button in it that can have focus
+---@field focused UObject? the button that focus is given back to
+---@field by_key boolean? a key is steering, though the game may not say so yet
+---@field title string? "list": its heading
+---@field items { button: UObject, build: Build? }[]? "list": each banner, with its build
+---@field delete UObject? "list": the Delete button
+---@field prompt UObject? "list": the Delete button's key prompt
+---@field deleting boolean? "list": whether the next pick deletes
+---@field name string? "name": the last name typed that can be used
+---@field build Build? "delete": the build in question
+
 --- Remembers a window that has just gone on screen, so that it can be closed.
 ---@param kind WindowKind
 ---@param character string? nil on the party screen
@@ -102,6 +92,16 @@ local function hold(kind, character, widget)
     current = { kind = kind, character = character, widget = widget, buttons = {} }
     return current
 end
+
+--- What pressing one of our buttons does.
+---@class Action
+---@field call string "toggle", "export", or the name of one of CALLS
+---@field build Build? for "pick": the build on the banner
+---@field path string? for "wear": the party file
+---@field title string? for "failures": the heading of the window it leads to
+---@field failures Failure[]? for "failures"
+---@field total integer? for "failures": how many files there are, usable and not
+---@field ring UObject? for "export": the ring that fills as the button is held
 
 --- Says what a button does for as long as its window is up.
 ---@param window Window

@@ -20,11 +20,6 @@ local weapon_upgrades = {}
 --- How many of each material an upgrade takes, by the material's internal name.
 ---@alias Materials table<string, integer>
 
---- One upgrade still to be bought.
----@class Upgrade
----@field level integer the level it reaches
----@field materials Materials
-
 ---@param materials Materials added to
 ---@param quantity table the game's pairing of a material with how many
 local function add_material(materials, quantity)
@@ -93,6 +88,11 @@ local function agrees(quantities, asked)
     end
     return compared
 end
+
+--- One upgrade still to be bought.
+---@class Upgrade
+---@field level integer the level it reaches
+---@field materials Materials
 
 ---@param item Item a weapon
 ---@param next_cost Materials what the game says its next upgrade takes
