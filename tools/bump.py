@@ -8,8 +8,8 @@ from release import read_version
 _ROOT = Path(__file__).resolve().parents[1]
 
 
-def _rewrite(path: Path, old: str, new: str, count: int = 1) -> None:
-    text = path.read_text(encoding="utf-8").replace(old, new, count)
+def _rewrite(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8").replace(old, new, 1)
     path.write_text(text, encoding="utf-8")
 
 
@@ -21,8 +21,6 @@ def start_next(root: Path, released: str) -> str | None:
     major, minor, patch = released.split(".")
     following = f"{major}.{minor}.{int(patch) + 1}"
     _rewrite(mod / "version.txt", released, following)
-    # The guide's examples point at the schemas of the version being made.
-    _rewrite(root / "docs/builds.md", f"/v{released}/schema/", f"/v{following}/schema/", -1)
     # Above the newest section, for the changes to be listed in as they are made.
     _rewrite(root / "docs/nexus/changelog.md", "## ", f"## {following}\n\n## ")
     return following

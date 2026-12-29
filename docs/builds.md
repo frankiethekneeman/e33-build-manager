@@ -20,7 +20,7 @@ made by hand if it is not there.
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/v1.1.0/schema/build.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/main/schema/build.schema.json",
   "name": "Boss",
   "character": "Maelle",
   "loadout": {
@@ -118,7 +118,7 @@ It names the build each character is to wear:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/v1.1.0/schema/party.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/main/schema/party.schema.json",
   "name": "Boss",
   "builds": { "Maelle": "Boss", "Lune": "Boss" }
 }
@@ -128,7 +128,7 @@ Or one build name for every character you have:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/v1.1.0/schema/party.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/main/schema/party.schema.json",
   "name": "Empty",
   "everyone": "Empty"
 }
