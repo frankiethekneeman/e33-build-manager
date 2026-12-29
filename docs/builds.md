@@ -50,7 +50,8 @@ A character's own build hides a build in `Everyone` with the same name.
 
 Items and skills go by the game's internal names, which are often nothing like the names on
 screen. Holding **Export Catalog** on the party screen (T, or click the right stick) writes
-both to `ue4ss/Mods/BuildManager/catalog.json`:
+both to `ue4ss/Mods/BuildManager/catalog.json`, in the format
+[`catalog.schema.json`](../mod/BuildManager/schema/catalog.schema.json) describes:
 
 | List | Each entry |
 | --- | --- |

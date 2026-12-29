@@ -1273,7 +1273,7 @@ StaticFindObject = function(path)
         FindRow = function(_, id)
             return {
                 Name_2_10859E81431F2583F434998C9A00D4AC = text(display_names[id] or id),
-                LuminaCost_15_BC10A93D48987A14F96279AC521E94CF = costs[id],
+                LuminaCost_15_BC10A93D48987A14F96279AC521E94CF = costs[id] or 5,
                 Description_12_EEFC7EED42F5C4FA14BBD7B356617893 = text(passive_texts[id] or ""),
             }
         end,

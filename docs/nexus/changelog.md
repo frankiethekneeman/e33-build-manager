@@ -6,6 +6,7 @@
   Skills come with their AP cost, description and mechanics, along with the ones still to
   learn on each tree. Weapons come with their element, power, stats, scaling, passives and
   coming upgrade costs, and Pictos and Luminas with what they do, Pictos with their stats too.
+  A JSON Schema ships with it.
 - A guide to writing and sharing build files, linked from README.txt and the mod page.
 - Build files can be checked and completed by editors that read JSON Schema. New Build and
   the shipped builds point at the schema.

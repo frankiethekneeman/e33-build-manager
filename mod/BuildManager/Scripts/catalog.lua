@@ -261,7 +261,7 @@ local function encode_character(character)
 end
 
 local function encode(found)
-    local layout = '{\n  "party": %s,\n  "loadouts": %s,\n  "coloursOfLumina": %s,\n'
+    local layout = '{\n  "$schema": "schema/catalog.schema.json",\n  "party": %s,\n  "loadouts": %s,\n  "coloursOfLumina": %s,\n'
         .. '  "upgradeMaterials": %s,\n'
         .. '  "characters": %s,\n  "pictos": %s,\n  "luminas": %s\n}\n'
     return string.format(

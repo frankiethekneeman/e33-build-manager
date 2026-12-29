@@ -1,0 +1,245 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Build Manager catalog",
+  "description": "Everything that can be put in a build, what each character has on, and how far along the party is. Written by holding Export Catalog. Only what you have is listed.",
+  "type": "object",
+  "required": ["$schema", "party", "loadouts", "coloursOfLumina", "upgradeMaterials", "characters", "pictos", "luminas"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "party": {
+      "description": "Who is in the party now, in order.",
+      "$ref": "#/definitions/names"
+    },
+    "loadouts": {
+      "description": "What each character has on.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["character", "loadout"],
+        "additionalProperties": false,
+        "properties": {
+          "character": { "type": "string" },
+          "loadout": { "$ref": "build.schema.json#/properties/loadout" }
+        }
+      }
+    },
+    "coloursOfLumina": { "description": "How many are unused.", "type": "integer" },
+    "upgradeMaterials": { "type": "array", "items": { "$ref": "#/definitions/material" } },
+    "characters": { "type": "array", "items": { "$ref": "#/definitions/character" } },
+    "pictos": { "type": "array", "items": { "$ref": "#/definitions/picto" } },
+    "luminas": {
+      "description": "The mastered Pictos, which any character can use as Luminas.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/lumina" }
+    }
+  },
+  "definitions": {
+    "names": { "type": "array", "items": { "type": "string" } },
+    "amounts": { "type": "object", "additionalProperties": { "type": "integer" } },
+    "stats": {
+      "description": "What is added while worn, at its level, by the game's names for the stats.",
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "material": {
+      "type": "object",
+      "required": ["id", "name", "tier", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "tier": { "type": "integer" },
+        "count": { "description": "How many you hold.", "type": "integer" }
+      }
+    },
+    "character": {
+      "type": "object",
+      "required": ["id", "name", "level", "skillPoints", "luminaPoints", "weapons", "skills", "gradientAttacks", "unlearnedSkills"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "description": "The internal name, which is also the character's folder.", "type": "string" },
+        "name": { "type": "string" },
+        "level": { "type": "integer" },
+        "skillPoints": { "description": "Unspent. Null for Monoco, who spends none.", "type": ["integer", "null"] },
+        "luminaPoints": { "description": "The most the character's Luminas may cost together.", "type": "integer" },
+        "maskWheel": {
+          "description": "Monoco's masks in order round the wheel, with no weapon changing it. It is a circle.",
+          "$ref": "#/definitions/names"
+        },
+        "weapons": { "description": "The weapons the character can use.", "type": "array", "items": { "$ref": "#/definitions/weapon" } },
+        "skills": { "description": "The learned skills that take a slot.", "type": "array", "items": { "$ref": "#/definitions/skill" } },
+        "gradientAttacks": {
+          "description": "Learned, but they take no slot and do not go in a build.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/skill" }
+        },
+        "unlearnedSkills": {
+          "description": "Still to be learned on the character's skill tree.",
+          "type": "array",
+          "items": { "allOf": [{ "$ref": "#/definitions/skill" }, { "required": ["unlockCost", "linkedTo"] }] }
+        }
+      }
+    },
+    "weapon": {
+      "type": "object",
+      "required": ["id", "name", "level", "stats", "scaling", "passives"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "level": { "type": "integer" },
+        "element": { "type": "string" },
+        "power": {
+          "description": "In this character's hands: the weapon's own, plus what their attributes add by its scaling.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "TotalDamage": { "type": "number" },
+            "BaseDamage": { "type": "number" },
+            "ScalingDamage": { "type": "number" }
+          }
+        },
+        "stats": { "$ref": "#/definitions/stats" },
+        "scaling": {
+          "description": "The grade for each attribute, as it is now.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "passives": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "description": { "type": "string" },
+              "unlockLevel": { "description": "The weapon level that unlocks it.", "type": "integer" }
+            }
+          }
+        },
+        "upgrades": {
+          "description": "The coming upgrades. Empty at the top level.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["level", "materials"],
+            "additionalProperties": false,
+            "properties": {
+              "level": { "description": "The level this upgrade reaches.", "type": "integer" },
+              "materials": {
+                "description": "What this one step takes, by upgrade material id.",
+                "$ref": "#/definitions/amounts"
+              }
+            }
+          }
+        }
+      }
+    },
+    "skill": {
+      "description": "A list or object is empty when the game's record of the skill lists nothing there.",
+      "type": "object",
+      "required": ["id", "name", "apCost", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "unlockCost": { "description": "Skill points to learn it.", "type": "integer" },
+        "requiresItem": { "description": "An item, which you have, that learning it takes.", "type": "string" },
+        "linkedTo": { "description": "Its neighbours on the skill tree.", "$ref": "#/definitions/names" },
+        "apCost": { "description": "Before anything changes it.", "type": "integer" },
+        "element": { "type": "string" },
+        "target": { "type": "string" },
+        "stains": {
+          "type": "object",
+          "required": ["upgradeNeeds", "produces"],
+          "additionalProperties": false,
+          "properties": {
+            "upgradeNeeds": { "$ref": "#/definitions/amounts" },
+            "produces": { "$ref": "#/definitions/amounts" }
+          }
+        },
+        "wheel": {
+          "type": "object",
+          "required": ["upgradedOn", "turns"],
+          "additionalProperties": false,
+          "properties": {
+            "upgradedOn": { "$ref": "#/definitions/names" },
+            "turns": { "type": "integer" }
+          }
+        },
+        "foretell": {
+          "type": "object",
+          "required": ["upgradeNeeds"],
+          "additionalProperties": false,
+          "properties": {
+            "charge": { "type": "string" },
+            "upgradeNeeds": {
+              "description": "The Foretell the upgraded effect takes. None is needed to cast.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "onTargets": { "type": "integer" },
+                "perTarget": { "type": "integer" },
+                "inBattle": { "type": "integer" },
+                "noneOnTargets": { "type": "boolean" }
+              }
+            }
+          }
+        },
+        "rank": {
+          "type": "object",
+          "required": ["upgradeNeeds"],
+          "additionalProperties": false,
+          "properties": {
+            "upgradeNeeds": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "atLeast": { "type": "string" },
+                "exactly": { "type": "string" }
+              }
+            }
+          }
+        },
+        "stance": {
+          "type": "object",
+          "required": ["upgradedIn", "switchesTo"],
+          "additionalProperties": false,
+          "properties": {
+            "upgradedIn": { "$ref": "#/definitions/names" },
+            "switchesTo": { "$ref": "#/definitions/names" }
+          }
+        },
+        "breaks": { "description": "It can Break.", "type": "boolean" },
+        "description": { "description": "The game's own text, a line to each effect, icons as names in brackets.", "type": "string" }
+      }
+    },
+    "picto": {
+      "type": "object",
+      "required": ["id", "name", "level", "cost", "mastered", "stats", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "level": { "type": "integer" },
+        "cost": { "description": "Lumina points to use it as a Lumina.", "type": "integer" },
+        "mastered": { "type": "boolean" },
+        "stats": { "$ref": "#/definitions/stats" },
+        "description": { "type": "string" }
+      }
+    },
+    "lumina": {
+      "type": "object",
+      "required": ["id", "name", "cost", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "cost": { "type": "integer" },
+        "description": { "type": "string" }
+      }
+    }
+  }
+}

@@ -29,7 +29,7 @@ def _build(**loadout: object) -> dict[str, object]:
     return {"name": "Boss", "character": "Lune", "loadout": lists | loadout}
 
 
-@pytest.mark.parametrize("kind", ["build", "party"])
+@pytest.mark.parametrize("kind", ["build", "party", "catalog"])
 def test_a_schema_is_itself_well_formed(kind: str) -> None:
     Draft7Validator.check_schema(_schema(kind))
 

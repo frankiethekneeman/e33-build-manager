@@ -3,7 +3,10 @@ import shutil
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft7Validator
 from lupa.lua54 import LuaRuntime
+from referencing import Registry, Resource
+from referencing.jsonschema import Schema
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -611,3 +614,87 @@ def test_catalog_says_what_is_worn_only_in_the_loadouts(lua: LuaRuntime, mod: Pa
     del catalog["loadouts"]
     text = json.dumps(catalog)
     assert not [word for word in ("wornBy", "equipped", "equippedLuminas") if f'"{word}"' in text]
+
+
+def _validator(mod: Path) -> Draft7Validator:
+    build, catalog = (
+        json.loads((mod / f"schema/{kind}.schema.json").read_text(encoding="utf-8"))
+        for kind in ("build", "catalog")
+    )
+    # The catalog's loadouts are the build schema's, found beside it.
+    registry = Registry[Schema]().with_resource("build.schema.json", Resource.from_contents(build))
+    return Draft7Validator(catalog, registry=registry)
+
+
+# Between them, these have the export write every field it has.
+_EVERY_FIELD = """
+for _, data in ipairs(FindAllOf("BP_CharacterData_C")) do
+    if data.HardcodedNameID:ToString() == "Sciel" then data.HardcodedNameID = FName("Monoco") end
+end
+unlocked[2].BaseElementalType = 2
+unlocked[2].TargetingType = 3
+mechanic(unlocked[2], "StainsMechanic", { OverchargeRequiredStains = enum_map({ [2] = 2 }),
+    ProducedStains = enum_map({ [3] = 1 }) })
+mechanic(unlocked[2], "MaskMechanic",
+    { AnyMaskInList = enum_array({ 3 }), AdvanceMeter = 4 }, "SkillComponents")
+mechanic(unlocked[2], "ForetellMechanic", { RequiredForetellSumOnTargets = 1,
+    RequiredForetellPerTarget = 2, RequiredForetellSumInBattle = 3,
+    NoForetellOnTargets = true, ChargeType = 2 }, "single")
+mechanic(unlocked[3], "PerfectionMechanic",
+    { OverchargeMinimumRank = 3, OverchargeExactRank = 0 })
+mechanic(unlocked[3], "StanceMechanic", { OverchargeStances = enum_array({ 2 }),
+    CanSwitchToStances = enum_array({ 1 }) }, "SkillComponents")
+mechanic(unlocked[3], "PerformBreakStun", {}, "single")
+mechanic(unlocked[1], "PerfectionMechanic",
+    { OverchargeMinimumRank = 0, OverchargeExactRank = 2 })
+table.insert(tree_nodes, { "Stomp", 0, item = "Gold" })
+elements.Lunerim = 2
+scalings.Lunerim = { [1] = 4 }
+item_stats.Lunerim = { [3] = 1200 }
+item_stats.AutoShell = { [1] = 355 }
+attack.Lunerim = 100
+"""
+
+
+def _keys(document: object) -> set[str]:
+    if isinstance(document, dict):
+        return set(document).union(*(_keys(value) for value in document.values()))
+    if isinstance(document, list):
+        return set().union(*(_keys(value) for value in document))
+    return set()
+
+
+def _declared(schema: object) -> set[str]:
+    if isinstance(schema, dict):
+        own = set(schema.get("properties", {}))
+        return own.union(*(_declared(value) for value in schema.values()))
+    if isinstance(schema, list):
+        return set().union(*(_declared(value) for value in schema))
+    return set()
+
+
+def test_the_export_points_at_the_schema_shipped_with_it(lua: LuaRuntime, mod: Path) -> None:
+    pointed = _export(lua, mod)["$schema"]
+    assert (mod / str(pointed)).resolve() == (mod / "schema/catalog.schema.json").resolve()
+
+
+@pytest.mark.parametrize("made", ["", _EVERY_FIELD], ids=["plain", "every field"])
+def test_the_export_matches_its_schema(lua: LuaRuntime, mod: Path, made: str) -> None:
+    lua.execute(made)
+    assert [error.message for error in _validator(mod).iter_errors(_export(lua, mod))] == []
+
+
+def test_the_catalog_schema_names_no_field_the_export_never_writes(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    lua.execute(_EVERY_FIELD)
+    schema = json.loads((mod / "schema/catalog.schema.json").read_text(encoding="utf-8"))
+    assert _declared(schema) - _keys(_export(lua, mod)) == set()
+
+
+def test_the_catalog_schema_refuses_a_field_it_does_not_name(lua: LuaRuntime, mod: Path) -> None:
+    catalog = _export(lua, mod)
+    pictos = catalog["pictos"]
+    assert isinstance(pictos, list)
+    pictos[0]["wornBy"] = "Lune"
+    assert not _validator(mod).is_valid(catalog)

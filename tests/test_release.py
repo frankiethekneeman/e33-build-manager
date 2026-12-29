@@ -19,7 +19,7 @@ def test_the_release_holds_the_code_builds_notes_and_licence(tmp_path: Path) -> 
     scripts = {f"Scripts/{script.name}" for script in _MOD.glob("Scripts/*.lua")}
     others = {"enabled.txt", "version.txt", "README.txt", "LICENSE"}
     builds = {"Builds/Everyone/empty.json", "Builds/Party/empty.json"}
-    schemas = {"schema/build.schema.json", "schema/party.schema.json"}
+    schemas = {f"schema/{kind}.schema.json" for kind in ("build", "party", "catalog")}
     expected = {f"BuildManager/{name}" for name in scripts | others | builds | schemas}
     assert _names(release.build_release(_ROOT, tmp_path)) == expected
 
