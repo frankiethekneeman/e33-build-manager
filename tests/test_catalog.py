@@ -44,10 +44,16 @@ def _find(entries: object, identifier: str) -> dict[str, object]:
     return found
 
 
+def _by_id(entries: object) -> list[dict[str, str]]:
+    """Put entries in an order to compare them in: the catalog promises none."""
+    assert isinstance(entries, list)
+    return sorted(entries, key=lambda entry: entry["id"])
+
+
 def test_catalog_lists_every_character_once(lua: LuaRuntime, mod: Path) -> None:
     characters = _export(lua, mod)["characters"]
     assert isinstance(characters, list)
-    assert [entry["id"] for entry in characters] == ["Lune", "Sciel"]
+    assert sorted(entry["id"] for entry in characters) == ["Lune", "Sciel"]
 
 
 def test_catalog_gives_a_characters_name_and_lumina_points(lua: LuaRuntime, mod: Path) -> None:
@@ -77,8 +83,7 @@ def test_catalog_lists_learned_skills_without_gradient_attacks(lua: LuaRuntime, 
     lua.execute('display_names.IceGust = "Ice Gale"')
     skills = _find(_export(lua, mod)["characters"], "Lune")["skills"]
     assert isinstance(skills, list)
-    # In order of on-screen name.
-    assert [skill["id"] for skill in skills] == ["IceGust", "Immolation", "OldSkill"]
+    assert sorted(skill["id"] for skill in skills) == ["IceGust", "Immolation", "OldSkill"]
 
 
 def test_catalog_describes_an_owned_picto(lua: LuaRuntime, mod: Path) -> None:
@@ -100,7 +105,7 @@ def test_catalog_marks_an_unmastered_picto(lua: LuaRuntime, mod: Path) -> None:
 
 def test_catalog_lists_the_mastered_luminas_with_costs(lua: LuaRuntime, mod: Path) -> None:
     lua.execute('display_names.Big = "Big One"')
-    assert _export(lua, mod)["luminas"] == [
+    assert _by_id(_export(lua, mod)["luminas"]) == [
         {"id": "AutoShell", "name": "AutoShell", "cost": 10, "description": ""},
         {"id": "Big", "name": "Big One", "cost": 9, "description": ""},
         {"id": "Dodger", "name": "Dodger", "cost": 1, "description": ""},
@@ -227,9 +232,9 @@ def test_catalog_counts_the_unused_colours_of_lumina(
     assert _export(lua, mod)["coloursOfLumina"] == count
 
 
-def test_catalog_lists_upgrade_materials_by_tier(lua: LuaRuntime, mod: Path) -> None:
+def test_catalog_lists_upgrade_materials_with_their_tiers(lua: LuaRuntime, mod: Path) -> None:
     lua.execute('display_names.UpgradeMaterial_Level1 = "Catalyst"')
-    assert _export(lua, mod)["upgradeMaterials"] == [
+    assert _by_id(_export(lua, mod)["upgradeMaterials"]) == [
         {"id": "UpgradeMaterial_Level1", "name": "Catalyst", "tier": 1, "count": 20},
         {"id": "UpgradeMaterial_Level2", "name": "UpgradeMaterial_Level2", "tier": 2, "count": 7},
     ]
@@ -328,7 +333,7 @@ def test_catalog_lists_the_unlearned_skills_on_the_tree(lua: LuaRuntime, mod: Pa
     lune = _find(_export(lua, mod)["characters"], "Lune")
     assert isinstance(lune["unlearnedSkills"], list)
     found = [(s["id"], s["unlockCost"], s["apCost"]) for s in lune["unlearnedSkills"]]
-    assert found == [("Mayhem", 4, 6), ("Wildfire", 2, 8)]
+    assert sorted(found) == [("Mayhem", 4, 6), ("Wildfire", 2, 8)]
 
 
 def test_catalog_links_an_unlearned_skill_to_its_neighbours(lua: LuaRuntime, mod: Path) -> None:
@@ -592,7 +597,7 @@ def _loadout(lua: LuaRuntime, mod: Path, character: str) -> object:
 def test_catalog_gives_each_characters_loadout(lua: LuaRuntime, mod: Path) -> None:
     loadouts = _export(lua, mod)["loadouts"]
     assert isinstance(loadouts, list)
-    assert [entry["character"] for entry in loadouts] == ["Lune", "Sciel"]
+    assert sorted(entry["character"] for entry in loadouts) == ["Lune", "Sciel"]
 
 
 def test_catalog_gives_a_loadout_as_a_build_file_holds_it(lua: LuaRuntime, mod: Path) -> None:

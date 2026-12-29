@@ -52,17 +52,6 @@ local LOADOUT_KEYS = { "weapon", "pictos", "luminas", "skills" }
 
 local catalog = {}
 
--- By the name on screen, which is what a reader looks for.
-local function sort(entries)
-    table.sort(entries, function(a, b)
-        if a.name ~= b.name then
-            return a.name < b.name
-        end
-        return a.id < b.id
-    end)
-    return entries
-end
-
 local function describe(item)
     return {
         id = item.ItemDefinitionID:ToString(),
@@ -80,7 +69,7 @@ local function list_weapons(data, items, coming)
             weapons[#weapons + 1] = weapon
         end
     end
-    return sort(weapons)
+    return weapons
 end
 
 -- Returns the learned skills that take a slot, the Gradient Attacks, which do not, and
@@ -93,7 +82,7 @@ local function list_skills(data, held, buys)
         into[#into + 1] = skill_entries.describe(skill)
     end
     local unlearned = buys and skill_entries.list_unlearned(data, learnt, held) or {}
-    return sort(skills), sort(gradients), sort(unlearned)
+    return skills, gradients, unlearned
 end
 
 local function list_characters(items, stacks, coming)
@@ -116,9 +105,6 @@ local function list_characters(items, stacks, coming)
             maskWheel = member.id == NO_SKILL_POINTS and skill_entries.mask_wheel() or nil,
         }
     end
-    table.sort(characters, function(a, b)
-        return a.id < b.id
-    end)
     return characters
 end
 
@@ -128,9 +114,6 @@ local function list_loadouts()
     for _, member in ipairs(game.list_roster()) do
         loadouts[#loadouts + 1] = { character = member.id, loadout = game.read_loadout(member.data) }
     end
-    table.sort(loadouts, function(a, b)
-        return a.character < b.character
-    end)
     return loadouts
 end
 
@@ -146,7 +129,7 @@ local function list_pictos(items, mastered)
             pictos[#pictos + 1] = picto
         end
     end
-    return sort(pictos)
+    return pictos
 end
 
 local function list_luminas(mastered)
@@ -156,7 +139,7 @@ local function list_luminas(mastered)
         lumina.id, lumina.cost = id, game.lumina_cost(id)
         luminas[#luminas + 1] = lumina
     end
-    return sort(luminas)
+    return luminas
 end
 
 local function list_materials(stacks)
@@ -168,9 +151,6 @@ local function list_materials(stacks)
                 { id = id, name = stack.name, tier = math.tointeger(tier), count = stack.amount }
         end
     end
-    table.sort(materials, function(a, b)
-        return a.tier < b.tier
-    end)
     return materials
 end
 
