@@ -3,7 +3,7 @@
   "workspace.library": ["meta"],
   "workspace.ignoreDir": [
     "tests",
-    "mod/BuildManager/Scripts/json.lua",
+    "mod/BuildManager/Scripts/vendor",
     ".venv"
   ]
 }

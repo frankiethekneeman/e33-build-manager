@@ -4,7 +4,7 @@
 -- player has is in it. It only reads the game.
 
 local game = require("game")
-local json = require("json")
+local json = require("vendor.json")
 local folder = require("folder")
 local skill_entries = require("skills")
 local weapon_entries = require("weapons")

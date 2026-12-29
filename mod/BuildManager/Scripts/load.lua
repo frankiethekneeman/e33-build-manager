@@ -5,7 +5,7 @@
 -- character comes back as nil. Without a weapon, a character keeps the one they hold.
 -- It is data only: nothing in it is ever run.
 
-local json = require("json")
+local json = require("vendor.json")
 
 local LISTS = { "pictos", "luminas", "skills" }
 

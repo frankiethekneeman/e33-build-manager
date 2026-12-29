@@ -4,7 +4,7 @@
 
 local folder = require("folder")
 local game = require("game")
-local json = require("json")
+local json = require("vendor.json")
 
 local FILE = "settings.json"
 local DEFAULTS = '{\n  "partyBuilds": true,\n  "loadedToast": true\n}\n'

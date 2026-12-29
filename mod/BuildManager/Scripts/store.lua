@@ -2,7 +2,7 @@
 -- Nothing here ever writes over a file.
 
 local game = require("game")
-local json = require("json")
+local json = require("vendor.json")
 local folder = require("folder")
 local offered = require("offered")
 local release = require("release")

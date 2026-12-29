@@ -5,7 +5,7 @@
 -- Characters it does not cover are left alone, and who is in the party does not change.
 
 local game = require("game")
-local json = require("json")
+local json = require("vendor.json")
 local folder = require("folder")
 local load_build = require("load")
 local offered = require("offered")
