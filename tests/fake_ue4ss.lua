@@ -703,6 +703,17 @@ function click(label)
     end
 end
 
+-- The button of the banner that says this, to point at.
+function banner(label)
+    local found
+    on_screen(function(widget)
+        if widget.BaseButton and widget.PassiveEffectsSetName.text == label then
+            found = widget.BaseButton
+        end
+    end)
+    return assert(found, "no banner says " .. label)
+end
+
 local function element()
     local entry = fake_widget("WBP_PassiveEffectsSetElement_C")
     entry.BaseButton = borrowed_button()
@@ -800,6 +811,13 @@ local function name_window()
     end
     window.ConfirmTextBlock = text_block("WBP_WrappingText_C")
     window.ConfirmTextBlock.text = "Create Set"
+    for _, part in ipairs({ "LuminaScrollBox", "LuminaPointCounter", "ScrollHint" }) do
+        local lumina = fake_widget(part)
+        lumina.SetVisibility = function(_, visibility)
+            lumina.visibility = visibility
+        end
+        window[part] = lumina
+    end
     window.parts = { field, window.ConfirmTextBlock }
     return window
 end
@@ -1043,8 +1061,8 @@ local function toast_card(class)
     card.Init = function(_, text)
         toasts[#toasts + 1] = text
     end
-    card.AddToViewport = function()
-        toast_seconds = card.Duration
+    card.AddToViewport = function(_, depth)
+        toast_seconds, toast_depth = card.Duration, depth
     end
     card.SetAnchorsInViewport = function(_, anchors)
         toast_anchor = anchors.Minimum

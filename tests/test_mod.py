@@ -435,6 +435,28 @@ def test_an_unusable_name_is_put_back(lua: LuaRuntime, scripts: Path, name: str)
     assert list(_builds(scripts)) == ["a.json"]
 
 
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("a", 'Lune already has a build called "a"'),
+        ("Ours", 'There is already a shared build called "Ours"'),
+        ("  ", "A build needs a name"),
+    ],
+    ids=["taken", "shared", "blank"],
+)
+def test_a_build_name_that_cannot_be_used_says_why(
+    lua: LuaRuntime, scripts: Path, name: str, reason: str
+) -> None:
+    _share(
+        lua,
+        scripts,
+        json.dumps({"name": "Ours", "loadout": {"pictos": [], "luminas": [], "skills": []}}),
+    )
+    _open(lua, scripts, a="Lunerim")
+    lua.execute(f'click("New Build"); type_name("{name}")')
+    assert lua.eval("toasts[#toasts]") == reason
+
+
 def test_confirming_a_taken_name_saves_nothing(lua: LuaRuntime, scripts: Path) -> None:
     _open(lua, scripts, a="Lunerim")
     lua.execute('click("New Build"); open_window.GearSetEditableName.SetSetID(nil, "a")')

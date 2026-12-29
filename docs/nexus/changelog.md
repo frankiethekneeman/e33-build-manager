@@ -1,4 +1,10 @@
-## 1.1.1
+## 1.2.0
+
+- **New Party Build** on the party screen saves what every character has on: a build of that
+  name for each, and a party build that wears them.
+- Party builds can be deleted, like other builds. This also deletes each character's own
+  build of exactly that name.
+- A name that cannot be used for a new build now says why.
 
 ## 1.1.0
 

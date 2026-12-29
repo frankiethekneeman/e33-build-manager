@@ -11,9 +11,7 @@ local load_build = require("load")
 local offered = require("offered")
 local validate = require("validate")
 
-local FOLDER = "Party"
-
-local parties = {}
+local parties = { FOLDER = "Party" }
 
 --- One character's part in a party build.
 ---@class PartyMember
@@ -141,7 +139,7 @@ end
 ---@return Failure[] failures
 function parties.list()
     local usable, failures = {}, {}
-    for _, path in ipairs(folder.list(FOLDER)) do
+    for _, path in ipairs(folder.list(parties.FOLDER)) do
         local name, failure = read_valid(path)
         if name then
             usable[#usable + 1] = { name = name, path = path }
@@ -150,6 +148,18 @@ function parties.list()
         end
     end
     return usable, failures
+end
+
+--- Whether a party file, usable or not, already has this name.
+---@param name string
+---@return boolean
+function parties.taken(name)
+    for _, path in ipairs(folder.list(parties.FOLDER)) do
+        if load_build.name(path) == name then
+            return true
+        end
+    end
+    return false
 end
 
 ---@param character string internal name

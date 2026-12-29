@@ -277,6 +277,9 @@
 ---@field ConfirmTextBlock WrappingText
 ---@field GearSetEditableName EditableLabel
 ---@field InitializeCreateModal fun(self: CreateModal, data: CharacterData)
+---@field LuminaScrollBox ScrollBox
+---@field LuminaPointCounter LuminaCounter
+---@field ScrollHint UserWidget
 
 ---@class EditableLabel: UserWidget
 ---@field GearSetEditableName EditableText

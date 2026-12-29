@@ -49,7 +49,11 @@ def lua(mod: Path) -> LuaRuntime:
     def scan(folder: str) -> object:
         return runtime.table_from(sorted(str(path) for path in Path(folder).iterdir()))
 
+    def make_directory(path: str) -> None:
+        Path(path).mkdir(parents=True, exist_ok=True)
+
     runtime.globals()["scan"] = scan
+    runtime.globals()["make_directory"] = make_directory
     runtime.execute('sciel_worn.pictos[0] = "Dodge"')
     return runtime
 
@@ -135,7 +139,7 @@ def test_a_party_build_with_a_problem_is_not_offered(
     _build(mod, "Maelle", weapon="Lunerim", pictos=[])
     _party(mod, party)
     _open(lua, mod)
-    assert "No party builds to choose from" in str(lua.eval("popup_text()"))
+    assert str(lua.eval("popup_text()")).startswith("Party Builds\n0\n1\nNew Party Build")
     assert problem in str(lua.eval('table.concat(lines, "\\n")'))
 
 
@@ -229,3 +233,173 @@ def test_a_party_file_cannot_have_both_forms(lua: LuaRuntime, mod: Path) -> None
     _party(mod, {"name": "x", "everyone": "Boss", "builds": {"Lune": "Boss"}})
     _open(lua, mod)
     assert "not both" in str(lua.eval('table.concat(lines, "\\n")'))
+
+
+def _new_party(lua: LuaRuntime, mod: Path, name: str | None = None) -> None:
+    """Open the list, start a new party build, type a name if given, and confirm."""
+    _open(lua, mod)
+    lua.execute('click("New Party Build")')
+    if name is not None:
+        lua.execute(f"type_name([[{name}]])")
+    lua.execute('click("Confirm"); frames()')
+
+
+def _written(mod: Path) -> list[str]:
+    return sorted(str(path.relative_to(mod / "Builds")) for path in mod.glob("Builds/*/*.json"))
+
+
+def _own(mod: Path, character: str, name: str, stem: str) -> None:
+    folder = mod / "Builds" / character
+    folder.mkdir(parents=True, exist_ok=True)
+    loadout: dict[str, object] = {"pictos": [], "luminas": [], "skills": []}
+    build = {"name": name, "character": character, "loadout": loadout}
+    (folder / f"{stem}.json").write_text(json.dumps(build))
+
+
+def _shared(mod: Path, name: str) -> None:
+    folder = mod / "Builds/Everyone"
+    folder.mkdir(parents=True, exist_ok=True)
+    loadout: dict[str, object] = {"pictos": [], "luminas": [], "skills": []}
+    (folder / "shared.json").write_text(json.dumps({"name": name, "loadout": loadout}))
+
+
+@pytest.fixture
+def empty(lua: LuaRuntime, mod: Path) -> LuaRuntime:
+    """A game with no builds at all."""
+    (mod / "Builds/Party").mkdir(parents=True)
+    return lua
+
+
+def test_a_new_party_build_saves_a_build_for_every_character(empty: LuaRuntime, mod: Path) -> None:
+    _new_party(empty, mod, "Boss")
+    assert _written(mod) == ["Lune/boss.json", "Party/boss.json", "Sciel/boss.json"]
+
+
+def test_a_new_party_build_holds_what_each_character_has_on(empty: LuaRuntime, mod: Path) -> None:
+    _new_party(empty, mod, "Boss")
+    saved = json.loads((mod / "Builds/Sciel/boss.json").read_text())
+    assert (saved["loadout"]["weapon"], saved["loadout"]["pictos"]) == ("Scythe", ["Dodge"])
+
+
+def test_a_new_party_build_names_each_characters_build(empty: LuaRuntime, mod: Path) -> None:
+    _new_party(empty, mod, "Boss")
+    saved = json.loads((mod / "Builds/Party/boss.json").read_text())
+    assert (saved["name"], saved["builds"]) == ("Boss", {"Lune": "Boss", "Sciel": "Boss"})
+
+
+def test_a_new_party_build_is_listed_at_once(empty: LuaRuntime, mod: Path) -> None:
+    # The fake starts Lune with a Lumina and a skill no player could have equipped.
+    empty.execute("learnt.OldLumina = true; costs.OldLumina = 1; unlocked[1].SkillType = 1")
+    _new_party(empty, mod, "Boss")
+    assert str(empty.eval("popup_text()")).startswith("Party Builds\n1\n1\nBoss\n")
+
+
+def test_a_new_party_build_is_offered_a_name_nobody_uses(empty: LuaRuntime, mod: Path) -> None:
+    _own(mod, "Sciel", "Party 1", "a")
+    _open(empty, mod)
+    empty.execute('click("New Party Build")')
+    assert empty.eval("typed()") == "Party 2"
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        ("Mine", 'Sciel already has a build called "Mine"'),
+        ("Ours", 'There is already a shared build called "Ours"'),
+        ("Big fight", 'There is already a party build called "Big fight"'),
+        ("  ", "A party build needs a name"),
+    ],
+    ids=["a character's", "shared", "party", "blank"],
+)
+def test_a_party_build_name_that_cannot_be_used_says_why(
+    lua: LuaRuntime, mod: Path, name: str, reason: str
+) -> None:
+    _own(mod, "Sciel", "Mine", "a")
+    _shared(mod, "Ours")
+    _party(mod, {"name": "Big fight", "builds": {"Lune": "Gone"}})
+    _open(lua, mod)
+    lua.execute(f'click("New Party Build"); type_name("{name}")')
+    assert (lua.eval("typed()"), lua.eval("toasts[#toasts]")) == ("Party 1", reason)
+
+
+def test_no_build_is_saved_unless_all_of_them_can_be(empty: LuaRuntime, mod: Path) -> None:
+    empty.execute("sciel_worn.weapon = nil")
+    _new_party(empty, mod, "Boss")
+    assert _written(mod) == []
+
+
+def _delete_party(lua: LuaRuntime, mod: Path) -> None:
+    """A party build "Boss" among builds of other names; ask to delete it."""
+    _own(mod, "Lune", "Boss", "a")
+    _own(mod, "Lune", "boss", "b")
+    _own(mod, "Sciel", "Boss", "a")
+    _shared(mod, "Other")
+    _party(mod, {"name": "Boss", "everyone": "Boss"})
+    _open(lua, mod)
+    lua.execute('hovered = banner("Boss"); click("Delete")')
+
+
+def test_deleting_a_party_build_warns_whose_builds_go_with_it(lua: LuaRuntime, mod: Path) -> None:
+    _delete_party(lua, mod)
+    assert lua.eval("popup_text()") == (
+        'Delete party build\nDelete "Boss"? This also deletes each character\'s own build '
+        'called "Boss": Sciel and Lune.\nDelete'
+    )
+
+
+def test_deleting_a_party_build_deletes_the_builds_of_exactly_its_name(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _delete_party(lua, mod)
+    lua.execute('click("Hold"); frames()')
+    assert _written(mod) == ["Everyone/shared.json", "Lune/b.json"]
+
+
+def test_cancelling_the_delete_of_a_party_build_keeps_everything(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _delete_party(lua, mod)
+    before = _written(mod)
+    lua.execute('click("Cancel"); frames()')
+    assert _written(mod) == before
+
+
+def test_deleting_a_party_build_leaves_a_shared_build_of_its_name(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _shared(mod, "Boss")
+    _party(mod, {"name": "Boss", "everyone": "Boss"})
+    _open(lua, mod)
+    lua.execute('hovered = banner("Boss"); click("Delete"); click("Hold"); frames()')
+    assert _written(mod) == ["Everyone/shared.json"]
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        'hovered = banner("Big fight"); binds.RIGHT_MOUSE_BUTTON()',
+        'focused = nil; hovered = nil; click("Delete"); click("Big fight")',
+    ],
+    ids=["right click", "delete mode"],
+)
+def test_a_party_build_can_be_chosen_for_deletion(lua: LuaRuntime, mod: Path, ask: str) -> None:
+    _swap(mod)
+    _open(lua, mod)
+    lua.execute(ask)
+    assert 'Delete "Big fight"?' in str(lua.eval("popup_text()"))
+
+
+@pytest.mark.parametrize("part", ["LuminaScrollBox", "LuminaPointCounter", "ScrollHint"])
+def test_naming_a_party_build_shows_no_ones_luminas(
+    empty: LuaRuntime, mod: Path, part: str
+) -> None:
+    _open(empty, mod)
+    empty.execute('click("New Party Build")')
+    assert empty.eval(f"open_window.{part}.visibility") == 1
+
+
+def test_a_refusal_is_drawn_above_the_window_it_comes_from(empty: LuaRuntime, mod: Path) -> None:
+    _open(empty, mod)
+    empty.execute('click("New Party Build"); type_name("")')
+    # Our windows are added at 1000.
+    assert empty.eval("toast_depth > 1000")

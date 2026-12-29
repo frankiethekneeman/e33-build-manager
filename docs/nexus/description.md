@@ -18,7 +18,8 @@ Tested on the Steam version. The Game Pass version is untested; reports welcome.
 
 - A **Builds** button on each character's overview: load, save or delete builds.
 - A **Party Builds** button on the party screen: dress several characters at once. Pictos can
-  change hands between them.
+  change hands between them. **New Party Build** saves what every character has on, and deleting
+  a party build also deletes each character's own build of that name.
 - Hold **Export Catalog** on the party screen to write out everything you have, with levels,
   stats, what is equipped and what weapon upgrades cost, for planning and writing builds.
 - A build that cannot be worn in full is not offered: **Failed Loads** lists it and says why.

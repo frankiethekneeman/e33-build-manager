@@ -1,5 +1,5 @@
 -- The Builds button on a character's overview and the windows behind it: the list of
--- builds, naming a new one, and confirming a deletion. The party screen has a list of
+-- builds, naming a new one, and confirming a deletion. The party screen has the same for
 -- party builds. It all works the way the game's Lumina sets do.
 
 local game = require("game")
@@ -79,13 +79,14 @@ end
 ---@field focusable Button[]? every button in it that can have focus
 ---@field focused Button? the button that focus is given back to
 ---@field by_key boolean? a key is steering, though the game may not say so yet
----@field title string? "list": its heading
----@field items { button: Button, build: Build? }[]? "list": each banner, with its build
----@field delete Button? "list": the Delete button
----@field prompt KeyPrompt? "list": the Delete button's key prompt
----@field deleting boolean? "list": whether the next pick deletes
+---@field title string? "list" and "party": its heading
+---@field items { button: Button, build: Build|Party? }[]? "list" and "party": each banner,
+--- with the build on it
+---@field delete Button? "list" and "party": the Delete button
+---@field prompt KeyPrompt? "list" and "party": the Delete button's key prompt
+---@field deleting boolean? "list" and "party": whether the next pick deletes
 ---@field name string? "name": the last name typed that can be used
----@field build Build? "delete": the build in question
+---@field build Build|Party? "delete": the build in question
 
 --- Remembers a window that has just gone on screen, so that it can be closed.
 ---@param kind WindowKind
@@ -100,8 +101,7 @@ end
 --- What pressing one of our buttons does.
 ---@class Action
 ---@field call string "toggle", "export", or the name of one of CALLS
----@field build Build? for "pick": the build on the banner
----@field path string? for "wear": the party file
+---@field build Build|Party? for "pick": the build on the banner
 ---@field title string? for "failures": the heading of the window it leads to
 ---@field failures Failure[]? for "failures"
 ---@field total integer? for "failures": how many files there are, usable and not
@@ -156,7 +156,7 @@ end
 
 --- Makes a window's key prompts suit each way of steering. Only the kinds of window with
 --- prompts to change are here.
----@type table<"list"|"delete", table<"keys"|"mouse"|"controller", fun(window: Window)>>
+---@type table<"list"|"party"|"delete", table<"keys"|"mouse"|"controller", fun(window: Window)>>
 local DRESS = { list = {}, delete = {} }
 
 function DRESS.list.keys(window)
@@ -170,6 +170,8 @@ end
 function DRESS.list.controller(window)
     widgets.redraw_prompt(window.prompt)
 end
+
+DRESS.party = DRESS.list
 
 -- Enter and Esc need no telling, so the keyboard sees no prompt in a confirmation. The
 -- mouse and a controller keep the game's own, which fills as the button is held.
@@ -192,7 +194,7 @@ end
 ---@param window Window
 local function dress(window)
     local dresses = DRESS[window.kind]
-    if not dresses or (window.kind == "list" and not window.prompt) then
+    if not dresses or (window.kind ~= "delete" and not window.prompt) then
         return
     end
     dresses[steering(window)](window)
@@ -272,6 +274,25 @@ local function focus_for_keys(screen, list)
     end
 end
 
+--- Lets the builds in a list be deleted, by the Delete button or a right click.
+---@param list Window
+---@param widget SetModal the list's window
+---@param entries Banner[] its banners
+---@param builds (Build|Party)[] what is on each of the first of them
+local function offer_delete(list, widget, entries, builds)
+    list.items = {}
+    for position, entry in ipairs(entries) do
+        list.items[position] = { button = entry.BaseButton, build = builds[position] }
+    end
+    if #builds > 0 then
+        list.delete, list.prompt = widgets.delete_prompt(widget)
+    end
+    if list.delete then
+        press(list, list.delete, { call = "delete" })
+        dress_soon(list)
+    end
+end
+
 --- Opens the character's list of builds.
 ---@param overview CharacterOverview their overview screen
 ---@param character string internal name
@@ -288,20 +309,11 @@ local function show_list(overview, character)
     local title = character .. " Builds"
     local widget = widgets.popup(overview, title, #usable, #usable + #failures, entries)
     local list = hold_list("list", character, widget, entries, picks)
-    list.title, list.items = title, {}
-    for position, entry in ipairs(entries) do
-        list.items[position] = { button = entry.BaseButton, build = usable[position] }
-    end
+    list.title = title
     press(list, widget.BackButton, { call = "close" })
     widgets.navigate(entries, widget.BackButton)
     focus_for_keys(overview, list)
-    if #usable > 0 then
-        list.delete, list.prompt = widgets.delete_prompt(widget)
-    end
-    if list.delete then
-        press(list, list.delete, { call = "delete" })
-        dress_soon(list)
-    end
+    offer_delete(list, widget, entries, usable)
 end
 
 --- Opens the list of party builds.
@@ -311,17 +323,19 @@ local function show_parties(page)
     local entries, picks = {}, {}
     for position, party in ipairs(usable) do
         entries[position] = widgets.entry(page, party.name)
-        picks[position] = { call = "wear", path = party.path }
+        picks[position] = { call = "pick", build = party }
     end
-    if #usable == 0 then
-        entries[1] = widgets.entry(page, "No party builds to choose from")
-    end
+    entries[#entries + 1] = widgets.entry(page, "New Party Build")
+    picks[#entries] = { call = "new" }
     offer_failures(page, entries, picks, "Party Failed Loads", failures, #usable + #failures)
-    local widget = widgets.popup(page, "Party Builds", #usable, #usable + #failures, entries)
+    local title = "Party Builds"
+    local widget = widgets.popup(page, title, #usable, #usable + #failures, entries)
     local list = hold_list("party", nil, widget, entries, picks)
+    list.title = title
     press(list, widget.BackButton, { call = "close" })
     widgets.navigate(entries, widget.BackButton)
     focus_for_keys(page, list)
+    offer_delete(list, widget, entries, usable)
 end
 
 --- Swaps the list for what is wrong with the files it does not offer.
@@ -366,20 +380,26 @@ local function reopen(character)
 end
 
 --- Opens the window that names a new build.
----@param overview CharacterOverview
----@param character string internal name
-local function ask_name(overview, character)
-    local data = assert(game.find_character(character), character .. " was not found")
+---@param screen CharacterOverview|PartyPage
+---@param character string? nil for a party build
+local function ask_name(screen, character)
+    -- The window needs a character to show, though for a party build it shows nothing of theirs.
+    local shown = character or game.list_party()[1]
+    local data = assert(game.find_character(shown), shown .. " was not found")
     close()
-    local window = hold("name", character, widgets.name_window(overview))
+    local window = hold("name", character, widgets.name_window(screen))
     local naming = window.widget --[[@as CreateModal]]
     press(window, naming.ConfirmButton, { call = "save" })
     press(window, naming.CancelButton, { call = "back" })
-    window.name = store.free_name(character)
+    window.name = character and store.free_name(character) or store.free_party_name()
     widgets.fill_name_window(naming, data, window.name)
+    if not character then
+        widgets.hide_luminas(naming)
+    end
 end
 
---- Keeps the typed name if it can be used; otherwise puts the last good one back.
+--- Keeps the typed name if it can be used; otherwise says why not, and puts the last good
+--- one back.
 ---@param window Window the naming window
 ---@return boolean kept
 local function accept_name(window)
@@ -388,33 +408,70 @@ local function accept_name(window)
     if typed == window.name then
         return true
     end
-    if typed == "" or store.taken(window.character, typed) then
+    local refusal
+    if window.character then
+        refusal = store.refusal(window.character, typed)
+    else
+        refusal = store.party_refusal(typed)
+    end
+    if refusal then
         widgets.set_name(naming, window.name)
+        widgets.toast(naming, refusal)
         return false
     end
     window.name = typed
     return true
 end
 
+--- What a confirmation says of the deletion it asks about.
+---@param character string? nil for a party build
+---@param build Build|Party
+---@return string title
+---@return string question
+local function word_delete(character, build)
+    local question = 'Delete "' .. build.name .. '"'
+    if character then
+        -- A build in Everyone is one file, so it goes from every character's list.
+        return "Delete build", question .. (build.shared and " for every character" or "") .. "?"
+    end
+    local whose = {}
+    for _, own in ipairs(store.party_builds(build.name)) do
+        if whose[#whose] ~= own.character then
+            whose[#whose + 1] = own.character
+        end
+    end
+    question = question .. "?"
+    if #whose > 0 then
+        local names = table.remove(whose)
+        if #whose > 0 then
+            names = table.concat(whose, ", ") .. " and " .. names
+        end
+        question = string.format(
+            '%s This also deletes each character\'s own build called "%s": %s.',
+            question,
+            build.name,
+            names
+        )
+    end
+    return "Delete party build", question
+end
+
 --- Opens the confirmation for deleting a build.
----@param overview CharacterOverview
----@param character string whose list it was chosen from
----@param build Build
+---@param screen CharacterOverview|PartyPage
+---@param character string? whose list it was chosen from; nil for a party build
+---@param build Build|Party
 ---@param by_key boolean? whether a key asked for this, whatever the mouse did last
-local function ask_delete(overview, character, build, by_key)
+local function ask_delete(screen, character, build, by_key)
     close()
-    -- A build in Everyone is one file, so it goes from every character's list.
-    local whose = build.shared and " for every character" or ""
-    local question = 'Delete "' .. build.name .. '"' .. whose .. "?"
-    local window =
-        hold("delete", character, widgets.confirm_window(overview, "Delete build", question, "Delete"))
+    local title, question = word_delete(character, build)
+    local window = hold("delete", character, widgets.confirm_window(screen, title, question, "Delete"))
     window.build = build
     local answers = window.widget --[[@as ModalPopup]]
     window.focusable = { answers.HoldConfirmButton, answers.CancelButton }
     window.focused = answers.HoldConfirmButton
     window.by_key = by_key
     dress_soon(window)
-    if by_key or game.is_navigating(overview) then
+    if by_key or game.is_navigating(screen) then
         -- So that holding Enter, which no action of the game's names, presses Delete.
         ExecuteInGameThreadAfterFrames(SETTLE, function()
             if current == window then
@@ -429,7 +486,11 @@ end
 local function finish_delete(window, accepted)
     dismiss(window.widget)
     if accepted then
-        store.delete(window.build.path)
+        if window.character then
+            store.delete(window.build.path)
+        else
+            store.delete_party(window.build --[[@as Party]])
+        end
     end
     reopen(window.character)
 end
@@ -449,8 +510,8 @@ function menu.answered(widget, response)
     end)
 end
 
----@param list Window a character's list
----@return Build? build the one with keyboard focus
+---@param list Window a list of builds
+---@return Build|Party? build the one with keyboard focus
 local function focused_build(list)
     for _, item in ipairs(list.items) do
         if item.build and item.button:IsValid() and item.button:HasKeyboardFocus() then
@@ -459,8 +520,8 @@ local function focused_build(list)
     end
 end
 
----@param list Window a character's list
----@return Build? build the one under the mouse
+---@param list Window a list of builds
+---@return Build|Party? build the one under the mouse
 local function hovered_build(list)
     for _, item in ipairs(list.items) do
         if item.build and item.button:IsValid() and item.button:IsHovered() then
@@ -472,27 +533,24 @@ end
 --- A right click on a build asks to delete it.
 function menu.right_clicked()
     local list = current
-    if not (list and list.kind == "list") then
+    if not (list and list.items) then
         return
     end
     local build = hovered_build(list)
-    local overview, character = find_overview()
-    if build and character == list.character then
-        -- A list has a character, and a character comes with their overview.
-        ---@cast overview CharacterOverview
-        ---@cast character string
-        ask_delete(overview, character, build)
+    local screen = screen_of(list.character)
+    if build and screen then
+        ask_delete(screen, list.character, build)
     end
 end
 
 --- Deletes the highlighted build. With none, as after clicking the prompt, asks which.
----@param window Window a character's list
----@param overview CharacterOverview
-local function delete_pressed(window, overview)
+---@param window Window a list of builds
+---@param screen CharacterOverview|PartyPage
+local function delete_pressed(window, screen)
     local build = hovered_build(window) or focused_build(window)
     if build and not window.deleting then
         -- With the mouse elsewhere, it was the key that pressed the prompt.
-        ask_delete(overview, window.character, build, not window.delete:IsHovered())
+        ask_delete(screen, window.character, build, not window.delete:IsHovered())
         return
     end
     window.deleting = not window.deleting
@@ -677,34 +735,34 @@ function CALLS.failures(window, screen, action)
     show_failures(screen, window.character, action)
 end
 
-function CALLS.new(window, overview)
-    ---@cast overview CharacterOverview
-    ask_name(overview, window.character)
+function CALLS.new(window, screen)
+    ask_name(screen, window.character)
 end
 
-function CALLS.pick(window, overview, action)
-    ---@cast overview CharacterOverview
+function CALLS.pick(window, screen, action)
     if window.deleting then
-        return ask_delete(overview, window.character, action.build)
+        return ask_delete(screen, window.character, action.build)
     end
     close()
-    builds.use(window.character, action.build.path)
+    if window.character then
+        builds.use(window.character, action.build.path)
+    else
+        parties.use(action.build.path)
+        require("refresh")()
+    end
 end
 
-function CALLS.wear(_, _, action)
-    close()
-    parties.use(action.path)
-    require("refresh")()
-end
-
-function CALLS.delete(window, overview)
-    ---@cast overview CharacterOverview
-    delete_pressed(window, overview)
+function CALLS.delete(window, screen)
+    delete_pressed(window, screen)
 end
 
 function CALLS.save(window)
     if accept_name(window) then
-        store.save(window.character, window.name)
+        if window.character then
+            store.save(window.character, window.name)
+        else
+            store.save_party(window.name)
+        end
         CALLS.back(window)
     end
 end
