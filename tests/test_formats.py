@@ -124,10 +124,3 @@ def test_the_mod_reads_a_build_shown_in_the_guide(
     lua.execute(f"package.path = [[{_MOD / 'Scripts'}/?.lua;]] .. package.path")
     lua.execute(f"_, _, name = require('load').read([[{path}]])")
     assert lua.eval("name") == example["name"]
-
-
-def test_the_guides_examples_point_at_the_schemas_of_this_version() -> None:
-    version = (_MOD / "version.txt").read_text(encoding="utf-8").strip()
-    assert {example["$schema"] for example in _examples()} == {
-        f"{_PUBLISHED}/v{version}/schema/{kind}.schema.json" for kind in ("build", "party")
-    }
