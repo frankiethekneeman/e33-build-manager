@@ -120,7 +120,7 @@
           }
         },
         "upgrades": {
-          "description": "The coming upgrades, the next one first. Empty at the top level.",
+          "description": "What each further upgrade takes, lowest level first. Empty at the top level.",
           "type": "array",
           "items": {
             "type": "object",

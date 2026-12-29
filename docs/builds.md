@@ -81,7 +81,7 @@ Every weapon comes with these:
 | `stats` | What the weapon itself adds at its level, whoever holds it, under the game's names for them |
 | `scaling` | The grade for each attribute it scales with, as it is now |
 | `passives` | Each with `id`, `description` and `unlockLevel`, the weapon `level` that unlocks it. The `unlockLevel` is left out if the game does not give it |
-| `upgrades` | The coming upgrades, up to level 20 or ten levels ahead, whichever goes further: the `level` each reaches and the `materials` it takes, by their `id` in `upgradeMaterials`. Each is the cost of that one step, not a running total. Empty at the top level |
+| `upgrades` | What further upgrades take, up to level 20 or ten levels ahead, whichever goes further: the `level` each reaches and the `materials` it takes, by their `id` in `upgradeMaterials`. Each is the cost of that one step, not a running total. Empty at the top level |
 
 Every skill comes with these:
 

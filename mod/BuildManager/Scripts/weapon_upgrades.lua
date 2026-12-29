@@ -1,4 +1,4 @@
--- What each weapon's coming upgrades take. The game says what the next one takes, and keeps a
+-- What each weapon's further upgrades take. The game says what the next one takes, and keeps a
 -- table by level for the rest, which is believed only when it agrees with what the game says
 -- about every weapon. It only reads the game.
 --
@@ -15,7 +15,7 @@ local QUANTITY = "ItemQuantity_5_8DE05F14476588F8EE06A2B6EC3B2BC8"
 -- Upgrades are priced up to this level, and for at least this many levels.
 local UPGRADES_TO, UPGRADES_AT_LEAST = 20, 10
 
-local upgrades = {}
+local weapon_upgrades = {}
 
 -- Adds one material an upgrade takes to those found, by the material's name.
 local function add_material(materials, quantity)
@@ -76,20 +76,20 @@ local function agrees(quantities, asked)
     return compared
 end
 
-local function list_coming(item, next_cost, quantities)
+local function list_upgrades(item, next_cost, quantities)
     local level = item.CurrentLevel
     if not quantities then
         return next(next_cost) and { { level = level + 1, materials = next_cost } } or nil
     end
-    local coming = {}
+    local upgrades = {}
     for reached = level + 1, math.max(UPGRADES_TO, level + UPGRADES_AT_LEAST) do
         local materials = look_up(quantities, reached)
         if not materials then
             break
         end
-        coming[#coming + 1] = { level = reached, materials = materials }
+        upgrades[#upgrades + 1] = { level = reached, materials = materials }
     end
-    return coming
+    return upgrades
 end
 
 local function price_all(items)
@@ -102,22 +102,22 @@ local function price_all(items)
     end
     local quantities = game.find_object(TABLE)
     local trusted = agrees(quantities, asked) and quantities or nil
-    local priced = {}
+    local by_weapon = {}
     for item, next_cost in pairs(asked) do
-        priced[item] = list_coming(item, next_cost, trusted)
+        by_weapon[item] = list_upgrades(item, next_cost, trusted)
     end
-    return priced
+    return by_weapon
 end
 
--- Returns the coming upgrades of each weapon among the items, by item: for each, the level it
+-- Returns the further upgrades of each weapon among the items, by item: for each, the level it
 -- reaches and what it takes. With a line in the log, none when the game will not say.
-function upgrades.read(items)
-    local read, priced = pcall(price_all, items)
+function weapon_upgrades.read(items)
+    local read, by_weapon = pcall(price_all, items)
     if not read then
-        game.log("no upgrade costs: " .. tostring(priced))
+        game.log("no upgrade costs: " .. tostring(by_weapon))
         return {}
     end
-    return priced
+    return by_weapon
 end
 
-return upgrades
+return weapon_upgrades

@@ -1,5 +1,6 @@
--- What the catalog says about a weapon beyond its level: its element, how it scales now, and
--- its passives with the level that unlocks each. It only reads the game.
+-- What the catalog says about a weapon beyond its level: its element, how it scales now, its
+-- passives with the level that unlocks each, and its power in someone's hands. It only reads
+-- the game.
 
 local game = require("game")
 
@@ -105,7 +106,7 @@ end
 -- The power the game shows for the weapon in this character's hands, with its parts: the
 -- weapon's own, and what the character's attributes add by its scaling, under the game's names
 -- for them. Nil, with a line in the log, when the game will not say.
-local function read_power(data, item)
+function weapons.read_power(data, item)
     -- Each number comes back in a table of its own. The last is for a share by attribute.
     local total, base, scaling, shares = {}, {}, {}, {}
     local _, problem = pcall(function()
@@ -129,10 +130,10 @@ local function read_power(data, item)
     return power
 end
 
-function weapons.add_details(entry, item, data)
+-- Adds what is true of the weapon whoever holds it.
+function weapons.add_details(entry, item)
     entry.element = game.enum_name(game.ELEMENT, item.WeaponDefinition[ELEMENT_OF])
     entry.stats = game.read_stats(item)
-    entry.power = read_power(data, item)
     entry.scaling = read_scaling(item)
     entry.passives = list_passives(item)
     return entry

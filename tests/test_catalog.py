@@ -722,3 +722,12 @@ def test_the_catalog_schema_refuses_a_field_it_does_not_name(lua: LuaRuntime, mo
     assert isinstance(pictos, list)
     pictos[0]["wornBy"] = "Lune"
     assert not _validator().is_valid(catalog)
+
+
+def test_catalog_gives_each_holder_of_a_weapon_their_own_power(lua: LuaRuntime, mod: Path) -> None:
+    lua.execute("attack.Scythe = 100")
+    characters = _export(lua, mod)["characters"]
+    powers = [
+        _find(_find(characters, name)["weapons"], "Scythe")["power"] for name in ("Lune", "Sciel")
+    ]
+    assert [power["TotalDamage"] for power in powers if isinstance(power, dict)] == [130, 170]

@@ -8,7 +8,7 @@ local json = require("json")
 local folder = require("folder")
 local skill_entries = require("skills")
 local weapon_entries = require("weapons")
-local upgrades = require("upgrades")
+local weapon_upgrades = require("weapon_upgrades")
 local release = require("release")
 
 local FILE = "catalog.json"
@@ -60,16 +60,35 @@ local function describe(item)
     }
 end
 
-local function list_weapons(data, items, coming)
+-- Each weapon among the items, once, as { item, entry }: the entry holds all that does not
+-- depend on who has it in hand.
+local function describe_weapons(items)
+    local upgrades = weapon_upgrades.read(items)
     local weapons = {}
     for _, item in ipairs(items) do
-        if game.can_wield(data, item) then
-            local weapon = weapon_entries.add_details(describe(item), item, data)
-            weapon.upgrades = coming[item]
-            weapons[#weapons + 1] = weapon
+        if game.is_weapon(item) then
+            local entry = weapon_entries.add_details(describe(item), item)
+            entry.upgrades = upgrades[item]
+            weapons[#weapons + 1] = { item = item, entry = entry }
         end
     end
     return weapons
+end
+
+-- The entries of the weapons the character can use, each with its power in their hands.
+local function list_weapons(data, weapons)
+    local found = {}
+    for _, weapon in ipairs(weapons) do
+        if game.can_wield(data, weapon.item) then
+            -- A copy: another character's power for the same weapon differs.
+            local entry = { power = weapon_entries.read_power(data, weapon.item) }
+            for key, value in pairs(weapon.entry) do
+                entry[key] = value
+            end
+            found[#found + 1] = entry
+        end
+    end
+    return found
 end
 
 -- Returns the learned skills that take a slot, the Gradient Attacks, which do not, and
@@ -85,7 +104,7 @@ local function list_skills(data, held, buys)
     return skills, gradients, unlearned
 end
 
-local function list_characters(items, stacks, coming)
+local function list_characters(weapons, stacks)
     local characters = {}
     for _, member in ipairs(game.list_roster()) do
         local data = member.data
@@ -97,7 +116,7 @@ local function list_characters(items, stacks, coming)
             level = data.CurrentLevel,
             skillPoints = buys and game.skill_points(data) or nil,
             luminaPoints = game.lumina_points(data),
-            weapons = list_weapons(data, items, coming),
+            weapons = list_weapons(data, weapons),
             skills = skills,
             gradientAttacks = gradients,
             unlearnedSkills = unlearned,
@@ -269,7 +288,7 @@ function catalog.save()
         loadouts = list_loadouts(),
         colours = stacks[COLOURS] and stacks[COLOURS].amount or 0,
         materials = list_materials(stacks),
-        characters = list_characters(items, stacks, upgrades.read(items)),
+        characters = list_characters(describe_weapons(items), stacks),
         pictos = list_pictos(items, mastered),
         luminas = list_luminas(mastered),
     })
