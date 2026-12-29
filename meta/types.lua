@@ -1,7 +1,7 @@
 ---@meta
--- The shapes that more than one of the mod's files pass around. The game never loads this
--- file: it tells the language server what they hold. One used by a single file is declared
--- there, above what makes it.
+-- The shapes that more than one of the mod's files pass around, with the catalog's entries
+-- kept together among them. The game never loads this file: it tells the language server
+-- what they hold.
 
 --- What a character has on, as a build file gives it. All names are the game's internal ones.
 ---@class Loadout

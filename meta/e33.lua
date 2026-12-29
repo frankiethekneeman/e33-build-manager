@@ -22,7 +22,7 @@
 ---@field GetManuallyEquippedPassiveEffects fun(self: CharacterData, names: Parameter[]) fills `names`
 ---@field TryEquipLuminaPassive fun(self: CharacterData, name: FName, successful: OutValues)
 ---@field UnequipLuminaPassive fun(self: CharacterData, name: FName)
----@field GetWeaponInstancePower fun(self: CharacterData, item: Item, total: OutValues, base: OutValues, scaling: OutValues, shares: OutValues) fills the last four
+---@field GetWeaponInstancePower fun(self: CharacterData, item: Weapon, total: OutValues, base: OutValues, scaling: OutValues, shares: OutValues) fills the last four
 
 --- A table UE4SS fills in for a function's out parameter, by the parameter's name.
 ---@alias OutValues table<string, Parameter|number>
@@ -36,8 +36,11 @@
 ---@field ItemStaticData ItemStaticData
 ---@field CurrentLevel integer
 ---@field CurrentStats TMap stat to what it adds at this level
----@field CurrentAttributeScaling TMap weapons: attribute to grade
----@field WeaponDefinition WeaponDefinition weapons only
+
+--- A weapon among them (BP_ItemInstance_Gear_Weapon_C).
+---@class Weapon: Item
+---@field CurrentAttributeScaling TMap attribute to grade
+---@field WeaponDefinition WeaponDefinition
 
 --- What every copy of an item shares, such as its name and type.
 ---@class ItemStaticData
@@ -184,7 +187,7 @@
 ---@class UpgradeHelpers: UObject
 ---@field GetWeaponQualityForUpgradeLevel fun(self: UpgradeHelpers, level: integer, context: Item, out: OutValues)
 --- Unchecked: what comes back is a map in some form the engine does not promise.
----@field GetWeaponPassivesByUpgradeLevel fun(self: UpgradeHelpers, definition: WeaponDefinition, item: Item): any
+---@field GetWeaponPassivesByUpgradeLevel fun(self: UpgradeHelpers, definition: WeaponDefinition, item: Weapon): any
 
 ---@class UIHelpers: UObject
 ---@field CreateModalWindow fun(self: UIHelpers, title: FText, message: FText, buttons: integer, hold: boolean, parent: nil, context: Widget, made: MadeModal)

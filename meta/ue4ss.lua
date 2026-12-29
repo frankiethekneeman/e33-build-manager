@@ -7,7 +7,6 @@
 ---@class UObject
 ---@field IsValid fun(self: UObject): boolean
 ---@field GetFullName fun(self: UObject): string
---- Unchecked: the engine tells an object's class by its name alone.
 ---@field GetClass fun(self: UObject): UClass
 ---@field GetAddress fun(self: UObject): integer
 

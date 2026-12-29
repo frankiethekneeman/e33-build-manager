@@ -369,13 +369,14 @@ end
 ---@param overview CharacterOverview
 ---@param character string internal name
 local function ask_name(overview, character)
+    local data = assert(game.find_character(character), character .. " was not found")
     close()
     local window = hold("name", character, widgets.name_window(overview))
     local naming = window.widget --[[@as CreateModal]]
     press(window, naming.ConfirmButton, { call = "save" })
     press(window, naming.CancelButton, { call = "back" })
     window.name = store.free_name(character)
-    widgets.fill_name_window(naming, game.find_character(character) --[[@as CharacterData]], window.name)
+    widgets.fill_name_window(naming, data, window.name)
 end
 
 --- Keeps the typed name if it can be used; otherwise puts the last good one back.
@@ -496,7 +497,8 @@ local function delete_pressed(window, overview)
     end
     window.deleting = not window.deleting
     local listing = window.widget --[[@as SetModal]]
-    widgets.set_title(listing, window.deleting and "Delete which build?" or window.title --[[@as string]])
+    local heading = assert(window.title, "the list has no heading")
+    widgets.set_title(listing, window.deleting and "Delete which build?" or heading)
 end
 
 --- Puts one of our buttons on a screen, unless it is there.

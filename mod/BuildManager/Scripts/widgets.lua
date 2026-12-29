@@ -423,7 +423,8 @@ function widgets.show_right_mouse(prompt)
     prompt.KeyboardKeyOverlay:SetVisibility(COLLAPSED)
     prompt.GamepadIconOverlay:SetVisibility(SEEN)
     -- The prompt draws pictures, a controller's or a mouse's, in the first image here.
-    local image = find(prompt.GamepadIconOverlay, "Image") --[[@as Image]]
+    local picture = assert(find(prompt.GamepadIconOverlay, "Image"), "the prompt has no picture")
+    local image = picture --[[@as Image]]
     local texture = StaticFindObject(art .. ".T_UI_HighRes_RightMouseButton") --[[@as Texture]]
     image:SetBrushFromTexture(texture, false)
 end

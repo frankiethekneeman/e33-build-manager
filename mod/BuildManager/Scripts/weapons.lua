@@ -23,7 +23,7 @@ local weapons = {}
 -- The first level of each tier, once the game has been asked.
 local tier_levels
 
----@param item Item a weapon
+---@param item Weapon
 ---@return table<string, string> scaling the grade of each attribute it scales with
 local function read_scaling(item)
     local scaling = {}
@@ -54,7 +54,7 @@ local function find_tier_levels(helpers, context)
 end
 
 --- The game gives each of a weapon's passives a tier.
----@param item Item a weapon
+---@param item Weapon
 ---@return table<string, integer> levels the level each passive unlocks at, by the passive's
 --- name; empty, with a line in the log, when the game will not say
 local function find_unlock_levels(item)
@@ -97,7 +97,7 @@ local function find_unlock_levels(item)
     return levels
 end
 
----@param item Item a weapon
+---@param item Weapon
 ---@return Passive[] passives in the order they unlock
 local function list_passives(item)
     local levels = find_unlock_levels(item)
@@ -119,7 +119,7 @@ end
 --- The power the game shows for the weapon in this character's hands, with its parts: the
 --- weapon's own, and what the character's attributes add by its scaling.
 ---@param data CharacterData
----@param item Item a weapon
+---@param item Weapon
 ---@return Amounts? power amounts under the game's names for them; nil, with a
 --- line in the log, when the game will not say
 function weapons.read_power(data, item)
@@ -148,7 +148,7 @@ end
 
 --- Adds what is true of the weapon whoever holds it.
 ---@param entry WeaponEntry the catalog's entry, which is changed
----@param item Item a weapon
+---@param item Weapon
 ---@return WeaponEntry entry the same one
 function weapons.add_details(entry, item)
     entry.element = game.enum_name(game.ELEMENT, item.WeaponDefinition[ELEMENT_OF] --[[@as integer]])

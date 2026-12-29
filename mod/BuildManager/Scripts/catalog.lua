@@ -52,7 +52,7 @@ local LOADOUT_KEYS = { "weapon", "pictos", "luminas", "skills" }
 
 --- A weapon among the items, with all of it that does not depend on who has it in hand.
 ---@class OwnedWeapon
----@field item Item
+---@field item Weapon
 ---@field entry WeaponEntry
 
 --- Everything the catalog file is written from.
@@ -92,9 +92,10 @@ local function describe_weapons(items)
     local weapons = {}
     for _, item in ipairs(items) do
         if game.is_weapon(item) then
-            local entry = weapon_entries.add_details(describe(item) --[[@as WeaponEntry]], item)
-            entry.upgrades = upgrades[item]
-            weapons[#weapons + 1] = { item = item, entry = entry }
+            local weapon = item --[[@as Weapon]]
+            local entry = weapon_entries.add_details(describe(weapon) --[[@as WeaponEntry]], weapon)
+            entry.upgrades = upgrades[weapon]
+            weapons[#weapons + 1] = { item = weapon, entry = entry }
         end
     end
     return weapons
