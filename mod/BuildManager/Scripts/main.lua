@@ -12,6 +12,7 @@ local READY = "/Script/Engine.PlayerController:ClientRestart"
 
 --- Calls into the menu, logging rather than raising what goes wrong. Call only on the game
 --- thread.
+--- Unchecked: whatever the engine hands the hook for that event.
 ---@param call string the name of one of menu's functions
 ---@param ... any its arguments
 local function run(call, ...)
@@ -25,6 +26,7 @@ local function run(call, ...)
 end
 
 --- Runs a menu function once the game has finished what it is doing.
+--- Unchecked: as for run.
 ---@param call string the name of one of menu's functions
 ---@param argument any
 local function after(call, argument)

@@ -26,24 +26,24 @@ local CHARGE = BATTLE
 local skills = {}
 
 --- A record's lists stay when empty, to show that the game lists nothing there.
----@param array UObject a game array of enumeration values
+---@param array TArray of enumeration values
 ---@param enum string where the game keeps that enumeration
 ---@return string[] names
 local function list(array, enum)
     local found = {}
     array:ForEach(function(_, element)
-        found[#found + 1] = game.enum_name(enum, game.unwrap(element))
+        found[#found + 1] = game.enum_name(enum, game.unwrap(element) --[[@as integer]])
     end)
     return found
 end
 
----@param map UObject a game map from element to a number of stains
----@return table<string, integer> stains by element's name, leaving out zeroes
+---@param map TMap element to a number of stains
+---@return Amounts stains by element's name, leaving out zeroes
 local function count(map)
     local found = {}
     map:ForEach(function(key, value)
-        local amount = game.unwrap(value)
-        local element = amount > 0 and game.enum_name(ELEMENT, game.unwrap(key))
+        local amount = game.unwrap(value) --[[@as integer]]
+        local element = amount > 0 and game.enum_name(ELEMENT, game.unwrap(key) --[[@as integer]])
         if element then
             found[element] = amount
         end
@@ -61,7 +61,10 @@ end
 local MECHANICS = {
     StainsMechanic = {
         "stains",
-        function(part)
+        ---@param component SkillComponent
+        ---@return MechanicEntry
+        function(component)
+            local part = component --[[@as StainsMechanic]]
             return {
                 upgradeNeeds = count(part.OverchargeRequiredStains),
                 produces = count(part.ProducedStains),
@@ -70,14 +73,20 @@ local MECHANICS = {
     },
     MaskMechanic = {
         "wheel",
-        function(part)
+        ---@param component SkillComponent
+        ---@return MechanicEntry
+        function(component)
+            local part = component --[[@as MaskMechanic]]
             return { upgradedOn = list(part.AnyMaskInList, MASK), turns = part.AdvanceMeter }
         end,
     },
     ForetellMechanic = {
         "foretell",
         -- What the upgraded effect takes. No Foretell is needed to cast.
-        function(part)
+        ---@param component SkillComponent
+        ---@return MechanicEntry
+        function(component)
+            local part = component --[[@as ForetellMechanic]]
             local needs = {
                 onTargets = positive(part.RequiredForetellSumOnTargets),
                 perTarget = positive(part.RequiredForetellPerTarget),
@@ -92,7 +101,10 @@ local MECHANICS = {
     },
     PerfectionMechanic = {
         "rank",
-        function(part)
+        ---@param component SkillComponent
+        ---@return MechanicEntry
+        function(component)
+            local part = component --[[@as PerfectionMechanic]]
             local needs = {
                 atLeast = game.enum_name(RANK, part.OverchargeMinimumRank),
                 exactly = game.enum_name(RANK, part.OverchargeExactRank),
@@ -102,7 +114,10 @@ local MECHANICS = {
     },
     StanceMechanic = {
         "stance",
-        function(part)
+        ---@param component SkillComponent
+        ---@return MechanicEntry
+        function(component)
+            local part = component --[[@as StanceMechanic]]
             return {
                 upgradedIn = list(part.OverchargeStances, STANCE),
                 switchesTo = list(part.CanSwitchToStances, STANCE),
@@ -119,22 +134,23 @@ local MECHANICS = {
 
 --- The parts of a skill, one of which holds what it does with a mechanic. Most are in the
 --- list its native class holds, and a few in the two places its own class adds.
----@param skill UObject
----@return UObject[] parts some may not be valid
+---@param skill Skill
+---@return SkillComponent[] parts some may not be valid
 local function list_parts(skill)
     local parts = {}
     skill.SkillComponentList:ForEach(function(_, element)
-        parts[#parts + 1] = game.unwrap(element)
+        parts[#parts + 1] = game.unwrap(element) --[[@as SkillComponent]]
     end)
     skill.SkillComponents:ForEach(function(_, element)
-        parts[#parts + 1] = game.unwrap(element).SkillData
+        local wrapper = game.unwrap(element) --[[@as SkillDataWrapper]]
+        parts[#parts + 1] = wrapper.SkillData
     end)
     parts[#parts + 1] = skill.SkillDataComponent.SkillData
     return parts
 end
 
----@param skill UObject one of the game's skills
----@return table entry what the catalog says of it, with a field for each mechanic it uses
+---@param skill Skill
+---@return SkillEntry entry what the catalog says of it, with a field for each mechanic it uses
 function skills.describe(skill)
     local entry = {
         id = skill.NameID:ToString(),
@@ -148,7 +164,9 @@ function skills.describe(skill)
         if part:IsValid() then
             local mechanic = MECHANICS[part:GetClass():GetFName():ToString():match("_(%a+)_C$")]
             if mechanic then
-                entry[mechanic[1]] = mechanic[2](part)
+                -- Which fields an entry gets depends on the skill.
+                local fields = entry --[[@as table<string, boolean|MechanicEntry>]]
+                fields[mechanic[1]] = mechanic[2](part)
             end
         end
     end
@@ -159,7 +177,7 @@ end
 ---@return string[]? masks nil, with a line in the log, when the wheel cannot be read
 function skills.mask_wheel()
     local read, masks = pcall(function()
-        local component = game.find_object(WHEEL)
+        local component = game.find_object(WHEEL) --[[@as WheelComponent]]
         local found = list(component.MaskList, MASK)
         return #found > 0 and found or list(component.BaseMaskList, MASK)
     end)
@@ -170,20 +188,21 @@ function skills.mask_wheel()
     return masks
 end
 
----@param node table one node of a skill tree
----@param learnt table<string, UObject> from game.collect_skills
+---@param node SkillNode one node of a skill tree
+---@param learnt table<string, Skill> from game.collect_skills
 ---@param held table<string, Stack> from game.collect_stacks
----@return table? entry nil for a skill the player has learned, or one the game keeps hidden:
+---@return SkillEntry? entry nil for a skill the player has learned, or one the game keeps hidden:
 --- a secret, or one needing an item not held
 local function read_node(node, learnt, held)
-    local skill = node[NODE_SKILL]
-    local item = node[NODE_ITEM].RowName:ToString()
+    local skill = node[NODE_SKILL] --[[@as Skill]]
+    local needed = node[NODE_ITEM] --[[@as RowHandle]]
+    local item = needed.RowName:ToString()
     local needs = item ~= "None" and item or nil
     if learnt[skill.NameID:ToString():lower()] or node[NODE_SECRET] or (needs and not held[needs]) then
         return nil
     end
     local entry = skills.describe(skill)
-    entry.unlockCost = node[NODE_COST]
+    entry.unlockCost = node[NODE_COST] --[[@as integer]]
     entry.requiresItem = needs
     entry.linkedTo = {}
     return entry
@@ -191,8 +210,8 @@ end
 
 --- Notes on an unlearned skill's entry that it is joined to another. A neighbour that is
 --- hidden is not named.
----@param unlearned table<string, table> entries, by name in lower case
----@param learnt table<string, UObject> from game.collect_skills
+---@param unlearned table<string, SkillEntry> entries, by name in lower case
+---@param learnt table<string, Skill> from game.collect_skills
 ---@param from string a skill's internal name; nothing happens unless it is unlearned
 ---@param to string the name of the skill it is joined to
 local function link(unlearned, learnt, from, to)
@@ -205,22 +224,25 @@ end
 --- The skills on the character's tree still to be learned, each with the skills it is joined
 --- to.
 ---@param data CharacterData
----@param learnt table<string, UObject> from game.collect_skills
+---@param learnt table<string, Skill> from game.collect_skills
 ---@param held table<string, Stack> from game.collect_stacks
----@return table[] unlearned
+---@return SkillEntry[] unlearned
 function skills.list_unlearned(data, learnt, held)
     local graph = data.SkillGraph
     assert(graph:IsValid(), "a skill tree was not found")
     local unlearned = {}
     graph.Nodes:ForEach(function(_, element)
-        local entry = read_node(game.unwrap(element)[NODE], learnt, held)
+        local node = game.unwrap(element) --[[@as SkillNodeEntry]]
+        local entry = read_node(node[NODE] --[[@as SkillNode]], learnt, held)
         if entry then
             unlearned[entry.id:lower()] = entry
         end
     end)
     graph.Edges:ForEach(function(_, element)
-        local edge = game.unwrap(element)
-        local from, to = edge[EDGE_FROM].NameID:ToString(), edge[EDGE_TO].NameID:ToString()
+        local edge = game.unwrap(element) --[[@as SkillEdge]]
+        local first = edge[EDGE_FROM] --[[@as Skill]]
+        local second = edge[EDGE_TO] --[[@as Skill]]
+        local from, to = first.NameID:ToString(), second.NameID:ToString()
         link(unlearned, learnt, from, to)
         link(unlearned, learnt, to, from)
     end)

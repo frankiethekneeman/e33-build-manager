@@ -9,7 +9,8 @@ local game = require("game")
 local function list_passives(data)
     local names = {}
     data.EquippedPassiveEffects:ForEach(function(_, element)
-        names[#names + 1] = game.unwrap(element):ToString()
+        local name = game.unwrap(element) --[[@as FName]]
+        names[#names + 1] = name:ToString()
     end)
     return names
 end
@@ -17,11 +18,11 @@ end
 --- A loadout's names turned into the game's objects.
 ---@class Plan
 ---@field data CharacterData
----@field system UObject the character's skill system
----@field unlocked table<string, UObject> learned skills, by name in lower case
+---@field system SkillSystem
+---@field unlocked table<string, Skill> learned skills, by name in lower case
 ---@field weapon Item? nil to keep the one held
 ---@field pictos Item[] in slot order
----@field skills UObject[] in slot order
+---@field skills Skill[] in slot order
 
 --- Finds everything before anything is changed, so a missing part leaves the character alone.
 ---@param character string internal name

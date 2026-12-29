@@ -5,7 +5,7 @@ local FILES = "/Script/BlueprintFileUtils.Default__BlueprintFileUtilsBPLibrary"
 local folder = {}
 
 --- UE4SS only lists folders inside the game, so the builds live in this mod's own folder.
----@return table folder the Builds folder, as IterateGameDirectories gives it
+---@return Directory folder the Builds folder, as IterateGameDirectories gives it
 local function builds_root()
     local binaries = IterateGameDirectories().Game.Binaries
     -- The Game Pass version keeps its program in a folder of another name.
@@ -37,7 +37,8 @@ end
 ---@return string path the folder's full path
 function folder.ensure(name)
     local path = builds_root().__absolute_path .. "/" .. name
-    StaticFindObject(FILES):MakeDirectory(path, true)
+    local files = StaticFindObject(FILES) --[[@as FileLibrary]]
+    files:MakeDirectory(path, true)
     return path
 end
 

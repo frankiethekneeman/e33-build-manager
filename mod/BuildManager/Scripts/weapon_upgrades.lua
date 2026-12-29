@@ -17,35 +17,33 @@ local UPGRADES_TO, UPGRADES_AT_LEAST = 20, 10
 
 local weapon_upgrades = {}
 
---- How many of each material an upgrade takes, by the material's internal name.
----@alias Materials table<string, integer>
-
 ---@param materials Materials added to
----@param quantity table the game's pairing of a material with how many
+---@param quantity MaterialQuantity the game's pairing of a material with how many
 local function add_material(materials, quantity)
-    materials[quantity[ITEM_ROW].RowName:ToString()] = quantity[QUANTITY]
+    local material = quantity[ITEM_ROW] --[[@as RowHandle]]
+    materials[material.RowName:ToString()] = quantity[QUANTITY] --[[@as integer]]
 end
 
----@param system UObject from game.find_upgrade_system
+---@param system InventorySystem from game.find_upgrade_system
 ---@param item Item a weapon
 ---@return Materials next what the game says its next upgrade takes; empty when it has none
 local function ask(system, item)
     local answer, materials = {}, {}
     system:GetItemInstanceUpgradeCost(item, answer)
     for _, element in ipairs(answer) do
-        add_material(materials, game.unwrap(element))
+        add_material(materials, game.unwrap(element) --[[@as MaterialQuantity]])
     end
     return materials
 end
 
----@param quantities UObject the game's table of what each upgrade takes
+---@param quantities QuantityTable the game's table of what each upgrade takes
 ---@param level integer the level upgraded to
 ---@return Materials? materials nil past the top level
 local function look_up(quantities, level)
     local row = quantities:FindRow(tostring(level))
     if row then
         local materials = {}
-        add_material(materials, row[ROW_QUANTITY])
+        add_material(materials, row[ROW_QUANTITY] --[[@as MaterialQuantity]])
         return materials
     end
 end
@@ -63,7 +61,7 @@ end
 
 --- Whether the table says what the game says about every weapon's next upgrade. A difference
 --- goes in the log.
----@param quantities UObject the game's table
+---@param quantities QuantityTable the game's table
 ---@param asked table<Item, Materials> what the game says, by weapon
 ---@return boolean agrees false too if there was nothing to compare
 local function agrees(quantities, asked)
@@ -89,14 +87,9 @@ local function agrees(quantities, asked)
     return compared
 end
 
---- One upgrade still to be bought.
----@class Upgrade
----@field level integer the level it reaches
----@field materials Materials
-
 ---@param item Item a weapon
 ---@param next_cost Materials what the game says its next upgrade takes
----@param quantities UObject? the table, or nil if it is not to be believed
+---@param quantities QuantityTable? the table, or nil if it is not to be believed
 ---@return Upgrade[]? upgrades lowest level first; without the table, only the next one, or
 --- nil if there is none
 local function list_upgrades(item, next_cost, quantities)
@@ -125,7 +118,7 @@ local function price_all(items)
             asked[item] = ask(system, item)
         end
     end
-    local quantities = game.find_object(TABLE)
+    local quantities = game.find_object(TABLE) --[[@as QuantityTable]]
     local trusted = agrees(quantities, asked) and quantities or nil
     local by_weapon = {}
     for item, next_cost in pairs(asked) do

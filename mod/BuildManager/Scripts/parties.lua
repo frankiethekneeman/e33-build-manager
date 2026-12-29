@@ -31,6 +31,7 @@ local function everyone(build)
     return members
 end
 
+--- Unchecked: a party file's JSON, which this checks.
 ---@param builds any a party file's "builds": build names by character
 ---@return PartyMember[] members it is an error if it is not such a pairing
 local function named(builds)

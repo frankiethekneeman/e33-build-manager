@@ -20,6 +20,7 @@ local function read_text(path)
     return text
 end
 
+--- Unchecked: this is the check.
 ---@param value any
 ---@param kind type the type it has to be
 ---@param label string finishes "the build file needs ..." when it is not
@@ -50,7 +51,9 @@ function load_build.read(path)
         require_type(loadout.weapon, "string", "a weapon's name")
     end
     for _, key in ipairs(LISTS) do
-        require_type(loadout[key], "table", "a list of " .. key)
+        for _, name in ipairs(require_type(loadout[key], "table", "a list of " .. key)) do
+            require_type(name, "string", "names in " .. key)
+        end
     end
     if not shared then
         local character = build.character

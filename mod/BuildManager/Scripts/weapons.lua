@@ -28,8 +28,8 @@ local tier_levels
 local function read_scaling(item)
     local scaling = {}
     item.CurrentAttributeScaling:ForEach(function(key, value)
-        local attribute = game.enum_name(ATTRIBUTE, game.unwrap(key))
-        local grade = game.enum_name(GRADE, game.unwrap(value))
+        local attribute = game.enum_name(ATTRIBUTE, game.unwrap(key) --[[@as integer]])
+        local grade = game.enum_name(GRADE, game.unwrap(value) --[[@as integer]])
         if attribute and grade then
             scaling[attribute] = grade
         end
@@ -39,7 +39,7 @@ end
 
 --- The game sorts weapon levels into quality tiers, so the first level of each is found by
 --- asking it about one level after another.
----@param helpers UObject the game's upgrade helpers
+---@param helpers UpgradeHelpers the game's upgrade helpers
 ---@param context Item any item: the game needs one to find the world it is in
 ---@return table<integer, integer> levels the first level of each tier
 local function find_tier_levels(helpers, context)
@@ -47,7 +47,7 @@ local function find_tier_levels(helpers, context)
     for level = 1, LEVELS_SEARCHED do
         local out = {}
         helpers:GetWeaponQualityForUpgradeLevel(level, context, out)
-        local tier = assert(game.unwrap(out.Quality), "no quality for level " .. level)
+        local tier = assert(game.unwrap(out.Quality), "no quality for level " .. level) --[[@as integer]]
         first[tier] = first[tier] or level
     end
     return first
@@ -59,6 +59,7 @@ end
 --- name; empty, with a line in the log, when the game will not say
 local function find_unlock_levels(item)
     local levels, given = {}, "nothing"
+    --- Unchecked: which of the two is which, and their form, the engine does not promise.
     ---@param key any one of a passive's name and its tier
     ---@param value any the other
     local function note(key, value)
@@ -70,7 +71,7 @@ local function find_unlock_levels(item)
         levels[type(value) == "string" and value or value:ToString()] = tier_levels[key]
     end
     local read, problem = pcall(function()
-        local helpers = game.find_object(HELPERS)
+        local helpers = game.find_object(HELPERS) --[[@as UpgradeHelpers]]
         tier_levels = tier_levels or find_tier_levels(helpers, item)
         local found = helpers:GetWeaponPassivesByUpgradeLevel(item.WeaponDefinition, item)
         given = type(found)
@@ -102,7 +103,8 @@ local function list_passives(item)
     local levels = find_unlock_levels(item)
     local passives = {}
     for _, slot in ipairs(SLOTS) do
-        local id = item.WeaponDefinition[slot]:ToString()
+        local named = item.WeaponDefinition[slot] --[[@as FName]]
+        local id = named:ToString()
         if id ~= "None" then
             local passive = game.describe_passive(id)
             -- The game names nearly every weapon passive "Weapon", so names are left out.
@@ -118,7 +120,7 @@ end
 --- weapon's own, and what the character's attributes add by its scaling.
 ---@param data CharacterData
 ---@param item Item a weapon
----@return table<string, number>? power amounts under the game's names for them; nil, with a
+---@return Amounts? power amounts under the game's names for them; nil, with a
 --- line in the log, when the game will not say
 function weapons.read_power(data, item)
     -- Each number comes back in a table of its own. The last is for a share by attribute.
@@ -129,7 +131,7 @@ function weapons.read_power(data, item)
     local power = {}
     for _, out in ipairs({ total, base, scaling }) do
         for name, value in pairs(out) do
-            local amount = game.unwrap(value)
+            local amount = game.unwrap(value) --[[@as number]]
             if type(amount) == "number" and amount ~= 0 then
                 power[name] = amount
             end
@@ -145,11 +147,11 @@ function weapons.read_power(data, item)
 end
 
 --- Adds what is true of the weapon whoever holds it.
----@param entry table the catalog's entry, which is changed
+---@param entry WeaponEntry the catalog's entry, which is changed
 ---@param item Item a weapon
----@return table entry the same one
+---@return WeaponEntry entry the same one
 function weapons.add_details(entry, item)
-    entry.element = game.enum_name(game.ELEMENT, item.WeaponDefinition[ELEMENT_OF])
+    entry.element = game.enum_name(game.ELEMENT, item.WeaponDefinition[ELEMENT_OF] --[[@as integer]])
     entry.stats = game.read_stats(item)
     entry.scaling = read_scaling(item)
     entry.passives = list_passives(item)

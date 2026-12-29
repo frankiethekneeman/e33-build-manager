@@ -113,7 +113,7 @@ end
 local CHECKS = { check_lists, check_weapon, check_pictos, check_skills, check_luminas }
 
 --- Adds a problem, formatted as string.format would.
----@alias Reject fun(form: string, ...: any)
+---@alias Reject fun(form: string, ...: string|integer)
 
 --- Every reason the loadout cannot be applied. It only reads the game.
 ---@param character string internal name
@@ -124,7 +124,7 @@ local CHECKS = { check_lists, check_weapon, check_pictos, check_skills, check_lu
 return function(character, loadout, freed)
     local problems = {}
     ---@param form string as string.format takes it
-    ---@param ... any what goes into it
+    ---@param ... string|integer what goes into it
     local function reject(form, ...)
         problems[#problems + 1] = form:format(...)
     end
