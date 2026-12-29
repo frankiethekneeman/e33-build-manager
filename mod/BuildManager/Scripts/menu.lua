@@ -7,6 +7,7 @@ local widgets = require("widgets")
 local builds = require("builds")
 local store = require("store")
 local parties = require("parties")
+local catalog = require("catalog")
 local settings = require("settings")
 
 local OVERVIEW = "WBP_GM_CharacterOverview_C"
@@ -394,14 +395,15 @@ local function delete_pressed(window, overview)
     widgets.set_title(window.widget, window.deleting and "Delete which build?" or window.title)
 end
 
-local function add_opener(screen, place, label)
-    local name = screen:GetFullName()
-    if openers[name] and openers[name]:IsValid() then
-        return
+-- Puts one of our buttons on a screen, unless it is there, and returns it.
+local function add_button(screen, place, label, call)
+    local name = screen:GetFullName() .. " " .. label
+    if not (openers[name] and openers[name]:IsValid()) then
+        local frame, button, ring = place(screen, label)
+        openers[name] = frame
+        actions[button:GetFullName()] = { call = call, ring = ring }
     end
-    local frame, button = place(screen, label)
-    openers[name] = frame
-    actions[button:GetFullName()] = { call = "toggle" }
+    return openers[name]
 end
 
 local announced = false
@@ -414,17 +416,20 @@ function menu.title_shown(screen)
     end
 end
 
--- The party screen's button is there only if the player wants party builds. Asked each
--- time the screen appears, so it can be turned off and on while the game runs.
+-- The party screen always offers the catalog. Its Party Builds button is there only if the
+-- player wants party builds. Asked each time the screen appears, so it can be turned off
+-- and on while the game runs.
 function menu.party_shown(page)
     if not page:IsValid() then
         return
     end
+    -- Bound each time: a screen that has been rebuilt binds its buttons afresh by itself.
+    widgets.bind_hold(add_button(page, widgets.hold_prompt, "Export Catalog", "export"))
     local wanted = settings.party_builds()
     if wanted then
-        add_opener(page, widgets.party_opener, "Party Builds")
+        add_button(page, widgets.party_opener, "Party Builds", "toggle")
     end
-    local opener = openers[page:GetFullName()]
+    local opener = openers[page:GetFullName() .. " Party Builds"]
     if opener and opener:IsValid() then
         widgets.set_shown(opener, wanted)
     end
@@ -471,7 +476,7 @@ function menu.overview_shown(overview)
     if not overview:IsValid() then
         return
     end
-    add_opener(overview, widgets.opener, "Builds")
+    add_button(overview, widgets.opener, "Builds", "toggle")
     local shown = overview.CurrentCharacterData
     if current and shown:IsValid() and shown.HardcodedNameID:ToString() ~= current.character then
         close()
@@ -571,6 +576,23 @@ function CALLS.save(window)
     end
 end
 
+-- The export prompt has been held for long enough.
+local function export(prompt)
+    local page = game.find_party_page()
+    if not page then
+        return
+    end
+    -- The screen stays up, so the ring is emptied for the next time.
+    prompt.ring:SetRadialProgress(0)
+    local saved, result = pcall(catalog.save)
+    if saved then
+        widgets.toast(page, "Saved " .. result .. " in the BuildManager folder")
+    else
+        game.log("export failed: " .. tostring(result))
+        widgets.toast(page, "Export failed: see UE4SS.log")
+    end
+end
+
 function menu.click(name)
     local action = actions[name]
     if not action then
@@ -578,6 +600,9 @@ function menu.click(name)
     end
     if action.call == "toggle" then
         return menu.toggle()
+    end
+    if action.call == "export" then
+        return export(action)
     end
     -- Any other button of ours belongs to the window on screen.
     local window = assert(current)

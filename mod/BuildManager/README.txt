@@ -8,6 +8,9 @@ USE
 YOUR BUILDS
   In the Builds folder here: one folder per character, plus Everyone
   and Party. Back it up before updating or removing the mod.
+  Hold Export Catalog on the party screen to write catalog.json
+  here: everything you have, with levels, stats, what is equipped
+  and what weapon upgrades cost.
   To write or share one:
   https://github.com/frankiethekneeman/e33-build-manager/blob/v{version}/docs/builds.md
 

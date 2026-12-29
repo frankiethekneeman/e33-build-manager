@@ -37,26 +37,17 @@ def _toasts(lua: LuaRuntime) -> int:
 
 
 def _buttons_shown(lua: LuaRuntime) -> int:
-    """Count what is on the party screen besides its own grid, leaving out the hidden."""
+    """Count the Party Builds buttons on the party screen, leaving out the hidden."""
     lua.execute("shown_count = 0")
     lua.execute(
-        "for i = 2, #party_root.children do "
-        "if party_root.children[i].visibility ~= 1 then shown_count = shown_count + 1 end end"
+        "for _, child in ipairs(party_root.children[2].children) do "
+        "if child.InnerButton and child.visibility ~= 1 then shown_count = shown_count + 1 end "
+        "end"
     )
     return int(str(lua.eval("shown_count")))
 
 
-def _keep_visibility(lua: LuaRuntime) -> None:
-    lua.execute(
-        "local add = party_root.AddChildToOverlay "
-        "party_root.AddChildToOverlay = function(self, child) "
-        "child.SetVisibility = function(_, value) child.visibility = value end "
-        "return add(self, child) end"
-    )
-
-
 def test_party_builds_are_offered_when_nothing_is_set(lua: LuaRuntime) -> None:
-    _keep_visibility(lua)
     lua.execute("show_party()")
     assert _buttons_shown(lua) == 1
 
@@ -78,14 +69,13 @@ def test_a_settings_file_is_never_written_over(lua: LuaRuntime, mod: Path) -> No
 def test_party_builds_turned_off_add_no_button(lua: LuaRuntime, mod: Path) -> None:
     _set(mod, party_builds=False)
     lua.execute("show_party()")
-    assert lua.eval("#party_root.children") == 1
+    assert _buttons_shown(lua) == 0
 
 
 @pytest.mark.parametrize(("then", "shown"), [(False, 0), (True, 1)], ids=["off", "on again"])
 def test_a_change_takes_effect_the_next_time_the_screen_appears(
     lua: LuaRuntime, mod: Path, *, then: bool, shown: int
 ) -> None:
-    _keep_visibility(lua)
     lua.execute("show_party(); leave_party()")
     _set(mod, party_builds=False)
     lua.execute("show_party(); leave_party()")
@@ -102,7 +92,6 @@ def test_the_key_of_a_hidden_button_opens_nothing(lua: LuaRuntime, mod: Path) ->
 
 
 def test_an_unreadable_settings_file_leaves_the_defaults(lua: LuaRuntime, mod: Path) -> None:
-    _keep_visibility(lua)
     (mod / "settings.json").write_text("junk")
     lua.execute("show_party()")
     assert _buttons_shown(lua) == 1

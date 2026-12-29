@@ -23,6 +23,10 @@ Tested on the Steam version with UE4SS 4.0.0. The Game Pass version is untested.
   is in the party.
 - **Delete:** right-click a build, or highlight it and use the **Delete** prompt. Hold to
   confirm.
+- **Catalog:** on the party screen, hold **Export Catalog** (T, or click the right stick). It
+  writes `catalog.json` to the `BuildManager` folder: every weapon, Picto, Lumina and skill
+  you have, under both the name a build file uses and the name on screen, with levels, stats,
+  what is equipped and what weapon upgrades cost.
 
 **Empty** takes off all Pictos, Luminas and skills, and leaves the weapon.
 
@@ -43,9 +47,13 @@ A build file that can't be worn isn't offered. It's counted under **Failed Loads
 
 ![Maelle's list of builds](docs/screenshots/maelle-builds.png)
 
-**Party Builds**, on the party screen:
+**Export Catalog** and **Party Builds**, on the party screen:
 
-![The party screen with the Party Builds button](docs/screenshots/party-screen.png)
+![The party screen with the Export Catalog prompt and the Party Builds button](docs/screenshots/party-screen.png)
+
+With party builds [turned off](#settings), only **Export Catalog** is added:
+
+![The party screen with only the Export Catalog prompt added](docs/screenshots/party-screen-no-builds.png)
 
 ![The list of party builds](docs/screenshots/party-builds.png)
 

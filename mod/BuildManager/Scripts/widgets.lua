@@ -10,6 +10,13 @@ local KEYBOARD_ART = "/Game/UI/Resources/Textures/Generic/Inputs/KeyboardMouse/"
 local SEEN = 3
 -- ESlateVisibility: seen, itself no target for the mouse, though what is inside it is.
 local SEEN_AROUND = 4
+-- ESlateVisibility: seen, and a target for the mouse.
+local CLICKABLE = 0
+local MODAL = "/Game/UI/Widgets/InGame_Menu/Modal/"
+-- An action whose keys, T and the right stick's click, the party screen has no use for.
+local EXPORT_ACTION = "CommonUI_GameMenu_SortDropdown_ToggleDirection"
+-- As the game's own hold buttons have it.
+local HOLD_SECONDS, ROLLBACK_SECONDS = 1, 0.5
 local ACTIONS = "/Game/UI/CommonUI/DataTables/DT_CommonUIActionComposite.DT_CommonUIActionComposite"
 -- The E_ModalStandardButton the game passes, held down to confirm, to delete a Lumina set.
 local DELETE_BUTTONS = 2
@@ -154,22 +161,96 @@ function widgets.opener(overview, label)
     return opener, opener.InnerButton
 end
 
--- Put at the bottom left of the party screen, level with its row of key prompts.
+-- The row of our prompts on each party screen.
+local rows = {}
+
+-- At the bottom left, level with the game's row of key prompts. What is added goes to the
+-- right of what is there, moved across by `inset`, with `margin` above and below.
+local function add_to_row(page, widget, inset, margin)
+    local name = page:GetFullName()
+    local row = rows[name]
+    if not (row and row:IsValid()) then
+        -- The screen's root: past the cards' scale box and the grid holding everything.
+        -- The row of prompts hangs from its bottom edge too, so these offsets hold at any
+        -- size.
+        local root = page.CharacterStatusGrid:GetParent():GetParent():GetParent()
+        row = make("HorizontalBox", root)
+        row:SetVisibility(SEEN_AROUND)
+        local slot = root:AddChildToOverlay(row)
+        slot:SetHorizontalAlignment(LEFTWARD)
+        slot:SetVerticalAlignment(BOTTOM)
+        -- 20 is how far in Journal and Inventory sit; our buttons are taller than a
+        -- prompt, so they hang a little lower to share the row's middle line.
+        slot:SetPadding({ Left = 20, Top = 0, Right = 0, Bottom = -12 })
+        rows[name] = row
+    end
+    local slot = row:AddChildToHorizontalBox(widget)
+    slot:SetVerticalAlignment(CENTRE)
+    -- The hold button draws wider than the room it asks for, so the gap is generous.
+    slot:SetPadding({ Left = inset, Top = margin, Right = 80, Bottom = margin })
+end
+
 function widgets.party_opener(page, label)
-    -- The screen's root: past the cards' scale box and the grid holding everything. The
-    -- row of prompts hangs from its bottom edge too, so these offsets hold at any size.
-    local root = page.CharacterStatusGrid:GetParent():GetParent():GetParent()
     local opener = sets_button(page, label)
-    local slot = root:AddChildToOverlay(opener)
-    slot:SetHorizontalAlignment(LEFTWARD)
-    slot:SetVerticalAlignment(BOTTOM)
-    -- 20 is how far in Journal and Inventory sit; the button is taller than a prompt,
-    -- so it hangs a little lower to share the row's middle line.
-    slot:SetPadding({ Left = 20, Top = 0, Right = 0, Bottom = -12 })
+    add_to_row(page, opener, 0, 0)
     -- Controller focus that moves on to this button cannot leave it. Its key or a click
     -- opens the list, as with the one on a character's overview.
     opener.InnerButton:SetIsFocusable(false)
     return opener, opener.InnerButton
+end
+
+-- A prompt on the party screen that acts only once held. It is a confirmation window's hold
+-- button, which fills a ring round its key; that window is never shown. Returns it twice,
+-- as the thing placed and the thing pressed, and its ring. bind_hold gives it its keys.
+function widgets.hold_prompt(page, label)
+    local spare = create(MODAL, "WBP_ModalPopup", page)
+    local button, binding = spare.HoldConfirmButton, spare.HoldConfirmActionBinding
+    unhook(button)
+    button:RemoveFromParent()
+    -- The hold button holds its key well in from its own edge; this puts the key where the
+    -- other button's would be. The margin makes it as tall as that button, so the row sits
+    -- at the same height with Party Builds or without.
+    add_to_row(page, button, -76, 6)
+    -- As with Party Builds, controller focus must not wander on to it.
+    button:SetIsFocusable(false)
+    button:SetVisibility(CLICKABLE)
+    -- A prompt like its neighbours, with no banner behind it and its label on one line.
+    button.Background:SetVisibility(COLLAPSED)
+    spare.HoldConfirmTextBlock.TextMaxDesiredWidth = NOTE_WIDTH
+    set_text(spare.HoldConfirmTextBlock, label)
+    widgets.show_prompt(binding)
+    local action = { DataTable = StaticFindObject(ACTIONS), RowName = FName(EXPORT_ACTION) }
+    binding:SetupInputBindingParametersFromExternal(FName("None"), action, nil, nil)
+    return button, button, binding
+end
+
+-- Has the hold prompt's keys count only when held. The game goes by the action's row for
+-- that, and copies it as it binds, so the row says so just that long: the game's own use of
+-- the action stays as it was.
+function widgets.bind_hold(button)
+    local actions = StaticFindObject(ACTIONS)
+    local row = actions:FindRow(EXPORT_ACTION)
+    local changed = {}
+    for _, info in ipairs({ row.KeyboardInputTypeInfo, row.DefaultGamepadInputTypeInfo }) do
+        changed[#changed + 1] = {
+            info = info,
+            held = info.bActionRequiresHold,
+            seconds = info.HoldTime,
+            rollback = info.HoldRollbackTime,
+        }
+        info.bActionRequiresHold = true
+        info.HoldTime, info.HoldRollbackTime = HOLD_SECONDS, ROLLBACK_SECONDS
+    end
+    local bound, problem = pcall(function()
+        -- Only a change of action makes a new binding.
+        button:SetTriggeringInputAction({ DataTable = actions, RowName = FName("None") })
+        button:SetTriggeringInputAction({ DataTable = actions, RowName = FName(EXPORT_ACTION) })
+    end)
+    for _, was in ipairs(changed) do
+        was.info.bActionRequiresHold = was.held
+        was.info.HoldTime, was.info.HoldRollbackTime = was.seconds, was.rollback
+    end
+    assert(bound, problem)
 end
 
 -- Says where each direction leads from each banner and from Back.

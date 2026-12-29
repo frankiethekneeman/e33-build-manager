@@ -31,37 +31,24 @@ function store.free_name(character)
 end
 
 local function read_loadout(data)
-    local weapon, worn, slotted = nil, {}, {}
-    for _, gear in ipairs(game.list_gear(data)) do
+    local weapon, worn = nil, {}
+    local equipment = game.list_gear(data)
+    for _, gear in ipairs(equipment) do
         if gear.kind == game.WEAPON then
             weapon = gear.id
         elseif gear.kind == game.PICTO then
             worn[#worn + 1] = gear
-            slotted[gear.id] = true
         end
     end
     table.sort(worn, function(a, b)
         return a.index < b.index
     end)
-    local loadout = { weapon = weapon, pictos = {}, luminas = {}, skills = {} }
+    local loadout = { weapon = weapon, pictos = {} }
     for position, gear in ipairs(worn) do
         loadout.pictos[position] = gear.id
     end
-    local chosen = {}
-    data:GetManuallyEquippedPassiveEffects(chosen)
-    for _, element in ipairs(chosen) do
-        local id = game.unwrap(element):ToString()
-        -- A Lumina also worn as a Picto is only the Picto.
-        if not slotted[id] then
-            loadout.luminas[#loadout.luminas + 1] = id
-        end
-    end
-    game.find_skill_system(data).EquippedSkills:ForEach(function(_, element)
-        local skill = game.unwrap(element)
-        if skill:IsValid() then
-            loadout.skills[#loadout.skills + 1] = skill.NameID:ToString()
-        end
-    end)
+    loadout.luminas = game.list_chosen_luminas(data, equipment)
+    loadout.skills = game.list_equipped_skills(data)
     return loadout
 end
 
