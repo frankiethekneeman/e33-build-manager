@@ -36,6 +36,19 @@ function store.free_name(character)
     return "Build " .. number
 end
 
+---@param values string[]
+---@return string json an array, one name to a line, indented to sit in a loadout
+local function encode_names(values)
+    local lines = {}
+    for position, value in ipairs(values) do
+        lines[position] = "      " .. json.encode(value)
+    end
+    if #lines == 0 then
+        return "[]"
+    end
+    return "[\n" .. table.concat(lines, ",\n") .. "\n    ]"
+end
+
 --- A build file, laid out for a person to read and edit. The schema line lets an editor check
 --- it.
 ---@param name string
@@ -43,18 +56,6 @@ end
 ---@param loadout Loadout
 ---@return string json
 local function encode(name, character, loadout)
-    ---@param values string[]
-    ---@return string json an array, one value to a line
-    local function list(values)
-        local lines = {}
-        for position, value in ipairs(values) do
-            lines[position] = "      " .. json.encode(value)
-        end
-        if #lines == 0 then
-            return "[]"
-        end
-        return "[\n" .. table.concat(lines, ",\n") .. "\n    ]"
-    end
     local layout = '{\n  "$schema": %s,\n  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
         .. '    "pictos": %s,\n    "luminas": %s,\n    "skills": %s\n  }\n}\n'
     return string.format(
@@ -63,9 +64,9 @@ local function encode(name, character, loadout)
         json.encode(name),
         json.encode(character),
         json.encode(loadout.weapon),
-        list(loadout.pictos),
-        list(loadout.luminas),
-        list(loadout.skills)
+        encode_names(loadout.pictos),
+        encode_names(loadout.luminas),
+        encode_names(loadout.skills)
     )
 end
 

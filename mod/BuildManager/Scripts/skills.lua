@@ -189,6 +189,19 @@ local function read_node(node, learnt, held)
     return entry
 end
 
+--- Notes on an unlearned skill's entry that it is joined to another. A neighbour that is
+--- hidden is not named.
+---@param unlearned table<string, table> entries, by name in lower case
+---@param learnt table<string, UObject> from game.collect_skills
+---@param from string a skill's internal name; nothing happens unless it is unlearned
+---@param to string the name of the skill it is joined to
+local function link(unlearned, learnt, from, to)
+    local entry, other = unlearned[from:lower()], to:lower()
+    if entry and (learnt[other] or unlearned[other]) then
+        entry.linkedTo[#entry.linkedTo + 1] = to
+    end
+end
+
 --- The skills on the character's tree still to be learned, each with the skills it is joined
 --- to.
 ---@param data CharacterData
@@ -205,20 +218,11 @@ function skills.list_unlearned(data, learnt, held)
             unlearned[entry.id:lower()] = entry
         end
     end)
-    ---@param from string a skill's internal name
-    ---@param to string the skill it is joined to
-    local function link(from, to)
-        local entry, other = unlearned[from:lower()], to:lower()
-        -- A neighbour that is hidden is not named.
-        if entry and (learnt[other] or unlearned[other]) then
-            entry.linkedTo[#entry.linkedTo + 1] = to
-        end
-    end
     graph.Edges:ForEach(function(_, element)
         local edge = game.unwrap(element)
         local from, to = edge[EDGE_FROM].NameID:ToString(), edge[EDGE_TO].NameID:ToString()
-        link(from, to)
-        link(to, from)
+        link(unlearned, learnt, from, to)
+        link(unlearned, learnt, to, from)
     end)
     local found = {}
     for _, entry in pairs(unlearned) do

@@ -72,18 +72,21 @@ local function listen(button)
     button.OnButtonBaseClicked:Add(button, "ForceLayoutPrepass")
 end
 
+---@param event UObject one of a button's events
+---@return integer count how many handlers are bound to it
+local function count_bindings(event)
+    return #(event:GetBindings() or {})
+end
+
 --- Borrowed widgets come with their own click handlers: a banner with no saved set behind it
 --- opens Create Set. This removes them and listens instead. It is an error for a button to
 --- keep one.
 ---@param button UObject
 local function unhook(button)
     local clicked = button.OnButtonBaseClicked
-    local function count()
-        return #(clicked:GetBindings() or {})
-    end
-    local before = count()
+    local before = count_bindings(clicked)
     clicked:Clear()
-    assert(before > 0 and count() == 0, "could not unhook a button from the game")
+    assert(before > 0 and count_bindings(clicked) == 0, "could not unhook a button from the game")
     listen(button)
 end
 
@@ -297,34 +300,32 @@ function widgets.bind_hold(button)
     assert(bound, problem)
 end
 
+---@param entries UObject[] banners, in reading order
+---@param position integer
+---@return UObject? button the banner's there; nil if there is no such banner
+local function button_at(entries, position)
+    return entries[position] and entries[position].BaseButton
+end
+
 --- Says where each direction leads from each banner and from Back.
 ---@param entries UObject[] banners, in reading order
 ---@param back UObject the Back button, below them
 ---@param columns integer? how many banners to a row; 2 unless given
 function widgets.navigate(entries, back, columns)
     columns = columns or COLUMNS
-    ---@param from UObject a button
-    ---@param direction integer EUINavigation
-    ---@param to UObject where that direction goes
-    local function lead(from, direction, to)
-        from:SetNavigationRuleExplicit(direction, to)
-    end
     for index, entry in ipairs(entries) do
         local button, column = entry.BaseButton, (index - 1) % columns
-        ---@param other integer a banner's position
-        ---@return UObject? button nil if there is no banner there
-        local function at(other)
-            return entries[other] and entries[other].BaseButton
-        end
         -- Leading to itself holds focus at an edge instead of letting it wander off.
-        lead(button, LEFT, column > 0 and at(index - 1) or button)
-        lead(button, RIGHT, column < columns - 1 and at(index + 1) or button)
-        lead(button, UP, at(index - columns) or button)
-        lead(button, DOWN, at(index + columns) or back)
+        local left = column > 0 and button_at(entries, index - 1) or button
+        local right = column < columns - 1 and button_at(entries, index + 1) or button
+        button:SetNavigationRuleExplicit(LEFT, left)
+        button:SetNavigationRuleExplicit(RIGHT, right)
+        button:SetNavigationRuleExplicit(UP, button_at(entries, index - columns) or button)
+        button:SetNavigationRuleExplicit(DOWN, button_at(entries, index + columns) or back)
     end
-    lead(back, UP, entries[#entries].BaseButton)
+    back:SetNavigationRuleExplicit(UP, entries[#entries].BaseButton)
     for _, direction in ipairs({ LEFT, RIGHT, DOWN }) do
-        lead(back, direction, back)
+        back:SetNavigationRuleExplicit(direction, back)
     end
 end
 
