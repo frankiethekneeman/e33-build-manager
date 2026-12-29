@@ -202,7 +202,6 @@ function skills.list_unlearned(data, learnt, held)
     end)
     local found = {}
     for _, entry in pairs(unlearned) do
-        table.sort(entry.linkedTo)
         found[#found + 1] = entry
     end
     return found

@@ -92,6 +92,15 @@ or set `E33_MODS` to that folder. The installed copy takes the branch's name as 
 so its log line says which build is running and its `$schema` links lead to that branch, once
 pushed. Restart the game afterwards.
 
+The [schemas](schema) are the mod's public API, so a change to one decides how far the
+version moves:
+
+- **Major:** other people's code would have to change: a key dropped or renamed, a
+  declared order changed, or any other break in what was promised.
+- **Minor:** their code could make use of it, but need not change: a key added, or an order
+  declared for a list that had none.
+- **Patch:** never a change to the format. Rewording a description is the most it can be.
+
 ## Licence
 
 Copyright (C) 2026 frankiethekneeman. GPL-3.0-or-later; see `LICENSE`.

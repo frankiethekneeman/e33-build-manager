@@ -332,7 +332,9 @@ def test_catalog_lists_the_unlearned_skills_on_the_tree(lua: LuaRuntime, mod: Pa
 
 
 def test_catalog_links_an_unlearned_skill_to_its_neighbours(lua: LuaRuntime, mod: Path) -> None:
-    assert _skill(lua, mod, "Wildfire", "unlearnedSkills")["linkedTo"] == ["Immolation", "Mayhem"]
+    linked = _skill(lua, mod, "Wildfire", "unlearnedSkills")["linkedTo"]
+    assert isinstance(linked, list)
+    assert set(linked) == {"Immolation", "Mayhem"}
 
 
 @pytest.mark.parametrize(
