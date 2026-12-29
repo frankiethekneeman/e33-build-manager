@@ -3,13 +3,33 @@
 -- file: it tells the language server what they hold. One used by a single file is declared
 -- there, above what makes it.
 
---- The data object of one of the player's characters (BP_CharacterData_C): their level,
---- attributes, gear and skills.
----@alias CharacterData UObject
+--- The data object of one of the player's characters (BP_CharacterData_C). Only the game's
+--- fields and functions that the mod uses are listed, here and on Item: add one as it is needed.
+---@class CharacterData
+---@field HardcodedNameID UObject internal name, such as "Lune"
+---@field CharacterDefinition UObject what is fixed about them, such as their on-screen name
+---@field CurrentLevel integer
+---@field LuminaMaxPointsFromLevel integer
+---@field LuminaMaxPointsFromConsumables integer
+---@field EquipmentInstancePerSlot UObject map from gear slot to Item
+---@field EquippedPassiveEffects UObject names of every passive in effect
+---@field SkillGraph UObject their skill tree
+---@field SkillGraphSystem UObject their skills: learned, equipped and points
+---@field EquipItemInstanceInSlot fun(self: CharacterData, slot: table, item: Item)
+---@field UnequipItemInstanceInSlot fun(self: CharacterData, slot: table)
+---@field GetManuallyEquippedPassiveEffects fun(self: CharacterData, out: table)
+---@field TryEquipLuminaPassive fun(self: CharacterData, name: any, out: table)
+---@field UnequipLuminaPassive fun(self: CharacterData, name: any)
+---@field GetWeaponInstancePower fun(self: CharacterData, item: Item, total: table, base: table, scaling: table, shares: table)
 
---- One owned weapon or Picto (BP_ItemInstance_Gear_C), with its own level. Its
---- ItemDefinitionID is the internal name that files use for it.
----@alias Item UObject
+--- One owned weapon or Picto (BP_ItemInstance_Gear_C).
+---@class Item
+---@field ItemDefinitionID UObject the internal name that files use for it
+---@field ItemStaticData UObject what every copy of it shares, such as its name and type
+---@field CurrentLevel integer
+---@field CurrentStats UObject map from stat to what it adds at this level
+---@field CurrentAttributeScaling UObject weapons: map from attribute to grade
+---@field WeaponDefinition UObject weapons: element and passives
 
 --- What a character has on, as a build file gives it. All names are the game's internal ones.
 ---@class Loadout
