@@ -64,11 +64,12 @@ def test_load_build_rejects_an_incomplete_loadout(
 
 
 @pytest.mark.parametrize("key", ["pictos", "luminas", "skills"])
+@pytest.mark.parametrize("value", [[5], ["A", None, "B"], {"first": "A"}])
 def test_load_build_rejects_a_list_holding_more_than_names(
-    lua: LuaRuntime, tmp_path: Path, key: str
+    lua: LuaRuntime, tmp_path: Path, key: str, value: object
 ) -> None:
     build = _build()
-    build["loadout"][key] = [5]
+    build["loadout"][key] = value
     with pytest.raises(LuaError, match=f"names in {key}"):
         _load(lua, _write(tmp_path / "Lune", build))
 

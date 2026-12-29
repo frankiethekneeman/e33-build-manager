@@ -1,6 +1,6 @@
 -- offered(character) lists the build files a character can choose from: those in their own
 -- folder, then those in Everyone whose names none of their own use. Each is
--- { path, shared, name }, without a name if the file cannot be read.
+-- { path, shared, name }, without a name if the file gives none that can be read.
 
 local folder = require("folder")
 local load_build = require("load")
@@ -9,7 +9,7 @@ local load_build = require("load")
 ---@class Offered
 ---@field path string
 ---@field shared boolean whether it is in the Everyone folder
----@field name string? nil if the file cannot be read
+---@field name string? nil if the file gives none that can be read
 
 --- The character's own build files, then those in Everyone whose names none of their own use.
 ---@param character string internal name
@@ -19,9 +19,7 @@ return function(character)
     for _, source in ipairs({ character, load_build.EVERYONE }) do
         local shared = source == load_build.EVERYONE
         for _, path in ipairs(folder.list(source)) do
-            ---@type boolean, string?, Loadout?, string?
-            local loaded, _, _, name = pcall(load_build.read, path)
-            name = loaded and name or nil
+            local name = load_build.name(path)
             if not (shared and own[name]) then
                 found[#found + 1] = { path = path, shared = shared, name = name }
             end
