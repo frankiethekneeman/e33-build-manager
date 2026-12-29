@@ -18,7 +18,6 @@ local NO_SKILL_POINTS = "Monoco"
 local SKILL_KEYS = {
     "id",
     "name",
-    "equipped",
     "unlockCost",
     "requiresItem",
     "linkedTo",
@@ -38,7 +37,6 @@ local WEAPON_KEYS = {
     "id",
     "name",
     "level",
-    "equipped",
     "element",
     "power",
     "stats",
@@ -46,8 +44,10 @@ local WEAPON_KEYS = {
     "passives",
     "upgrades",
 }
-local PICTO_KEYS = { "id", "name", "level", "cost", "mastered", "wornBy", "stats", "description" }
+local PICTO_KEYS = { "id", "name", "level", "cost", "mastered", "stats", "description" }
 local LUMINA_KEYS = { "id", "name", "cost", "description" }
+-- As a build file orders them.
+local LOADOUT_KEYS = { "weapon", "pictos", "luminas", "skills" }
 
 local catalog = {}
 
@@ -71,17 +71,10 @@ local function describe(item)
 end
 
 local function list_weapons(data, items, coming)
-    local held = {}
-    for _, gear in ipairs(game.list_gear(data)) do
-        if gear.kind == game.WEAPON then
-            held[gear.id] = true
-        end
-    end
     local weapons = {}
     for _, item in ipairs(items) do
         if game.can_wield(data, item) then
             local weapon = weapon_entries.add_details(describe(item), item, data)
-            weapon.equipped = held[weapon.id] == true
             weapon.upgrades = coming[item]
             weapons[#weapons + 1] = weapon
         end
@@ -93,19 +86,10 @@ end
 -- those still to be learned.
 local function list_skills(data, held, buys)
     local skills, gradients = {}, {}
-    local slotted = {}
-    for _, name in ipairs(game.list_equipped_skills(data)) do
-        slotted[name] = true
-    end
     local learnt = game.collect_skills(game.find_skill_system(data))
     for _, skill in pairs(learnt) do
-        local entry = skill_entries.describe(skill)
-        if skill.SkillType == game.GRADIENT then
-            gradients[#gradients + 1] = entry
-        else
-            entry.equipped = slotted[entry.id] == true
-            skills[#skills + 1] = entry
-        end
+        local into = skill.SkillType == game.GRADIENT and gradients or skills
+        into[#into + 1] = skill_entries.describe(skill)
     end
     local unlearned = buys and skill_entries.list_unlearned(data, learnt, held) or {}
     return sort(skills), sort(gradients), sort(unlearned)
@@ -123,7 +107,6 @@ local function list_characters(items, stacks, coming)
             level = data.CurrentLevel,
             skillPoints = buys and game.skill_points(data) or nil,
             luminaPoints = game.lumina_points(data),
-            equippedLuminas = game.list_chosen_luminas(data, game.list_gear(data)),
             weapons = list_weapons(data, items, coming),
             skills = skills,
             gradientAttacks = gradients,
@@ -138,28 +121,25 @@ local function list_characters(items, stacks, coming)
     return characters
 end
 
--- Each worn Picto's wearer.
-local function find_wearers()
-    local wearers = {}
+-- What each character has on, in the shape a build file gives it.
+local function list_loadouts()
+    local loadouts = {}
     for _, member in ipairs(game.list_roster()) do
-        for _, gear in ipairs(game.list_gear(member.data)) do
-            if gear.kind == game.PICTO then
-                wearers[gear.id] = member.id
-            end
-        end
+        loadouts[#loadouts + 1] = { character = member.id, loadout = game.read_loadout(member.data) }
     end
-    return wearers
+    table.sort(loadouts, function(a, b)
+        return a.character < b.character
+    end)
+    return loadouts
 end
 
 local function list_pictos(items, mastered)
-    local wearers = find_wearers()
     local pictos = {}
     for _, item in ipairs(items) do
         if game.is_picto(item) then
             local picto = describe(item)
             picto.cost = game.lumina_cost(picto.id)
             picto.mastered = mastered[picto.id] == true
-            picto.wornBy = wearers[picto.id]
             picto.stats = game.read_stats(item)
             picto.description = game.describe_passive(picto.id).description
             pictos[#pictos + 1] = picto
@@ -250,6 +230,14 @@ local function encode_things(entries, keys, indent)
     end, indent)
 end
 
+local function encode_loadout(entry)
+    return string.format(
+        '{ "character": %s, "loadout": %s }',
+        json.encode(entry.character),
+        encode_line(entry.loadout, LOADOUT_KEYS)
+    )
+end
+
 local function encode_character(character)
     local fields = {
         { "id", json.encode(character.id) },
@@ -257,7 +245,6 @@ local function encode_character(character)
         { "level", json.encode(character.level) },
         { "skillPoints", json.encode(character.skillPoints) },
         { "luminaPoints", json.encode(character.luminaPoints) },
-        { "equippedLuminas", json.encode(character.equippedLuminas) },
         { "maskWheel", character.maskWheel and json.encode(character.maskWheel) },
         { "weapons", encode_things(character.weapons, WEAPON_KEYS, "      ") },
         { "skills", encode_things(character.skills, SKILL_KEYS, "      ") },
@@ -274,11 +261,13 @@ local function encode_character(character)
 end
 
 local function encode(found)
-    local layout = '{\n  "party": %s,\n  "coloursOfLumina": %s,\n  "upgradeMaterials": %s,\n'
+    local layout = '{\n  "party": %s,\n  "loadouts": %s,\n  "coloursOfLumina": %s,\n'
+        .. '  "upgradeMaterials": %s,\n'
         .. '  "characters": %s,\n  "pictos": %s,\n  "luminas": %s\n}\n'
     return string.format(
         layout,
         json.encode(found.party),
+        encode_list(found.loadouts, encode_loadout, "  "),
         json.encode(found.colours),
         encode_things(found.materials, { "id", "name", "tier", "count" }, "  "),
         encode_list(found.characters, encode_character, "  "),
@@ -295,6 +284,7 @@ function catalog.save()
     -- All of it is read before the file is opened, so a failure leaves the old one whole.
     local text = encode({
         party = game.list_party(),
+        loadouts = list_loadouts(),
         colours = stacks[COLOURS] and stacks[COLOURS].amount or 0,
         materials = list_materials(stacks),
         characters = list_characters(items, stacks, upgrades.read(items)),

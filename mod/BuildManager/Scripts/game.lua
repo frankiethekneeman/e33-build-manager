@@ -284,7 +284,7 @@ end
 
 -- The names of the Luminas the player has put on the character. `gear` is what game.list_gear
 -- gives for them.
-function game.list_chosen_luminas(data, gear)
+local function list_chosen_luminas(data, gear)
     local worn = {}
     for _, piece in ipairs(gear) do
         if piece.kind == game.PICTO then
@@ -304,7 +304,7 @@ function game.list_chosen_luminas(data, gear)
 end
 
 -- The names of the skills in the character's slots, in slot order.
-function game.list_equipped_skills(data)
+local function list_equipped_skills(data)
     local names = {}
     game.find_skill_system(data).EquippedSkills:ForEach(function(_, element)
         local skill = game.unwrap(element)
@@ -313,6 +313,29 @@ function game.list_equipped_skills(data)
         end
     end)
     return names
+end
+
+-- What the character has on, as a build file's loadout: Pictos and skills in slot order.
+function game.read_loadout(data)
+    local weapon, worn = nil, {}
+    local equipment = game.list_gear(data)
+    for _, gear in ipairs(equipment) do
+        if gear.kind == game.WEAPON then
+            weapon = gear.id
+        elseif gear.kind == game.PICTO then
+            worn[#worn + 1] = gear
+        end
+    end
+    table.sort(worn, function(a, b)
+        return a.index < b.index
+    end)
+    local loadout = { weapon = weapon, pictos = {} }
+    for position, gear in ipairs(worn) do
+        loadout.pictos[position] = gear.id
+    end
+    loadout.luminas = list_chosen_luminas(data, equipment)
+    loadout.skills = list_equipped_skills(data)
+    return loadout
 end
 
 -- Unlocked skills by lower-cased name.

@@ -55,10 +55,11 @@ both to `ue4ss/Mods/BuildManager/catalog.json`:
 | List | Each entry |
 | --- | --- |
 | `party` | The `id` of each character in the party now, in order |
+| `loadouts` | What each character has on: their `character` id and a `loadout` in the same shape as a [build file's](#a-build), with Pictos and skills in slot order |
 | `coloursOfLumina` | How many are unused |
 | `upgradeMaterials` | `id`, `name`, `tier`, `count`, for each tier you hold |
-| `characters` | `id`, `name`, `level`, unspent `skillPoints` (`null` for Monoco, who spends none and so has no `unlearnedSkills`), `luminaPoints`, `equippedLuminas` (the `id` of each Lumina put on them, apart from any they wear as a Picto), the `weapons` they can use, learned `skills`, `gradientAttacks` and `unlearnedSkills`, and for Monoco the `maskWheel` |
-| `pictos` | `id`, `name`, `level`, Lumina `cost`, `mastered`, `wornBy` if someone has it on, `stats` and `description`. `stats` is what it adds while worn, at its level, under the game's names for them |
+| `characters` | `id`, `name`, `level`, unspent `skillPoints` (`null` for Monoco, who spends none and so has no `unlearnedSkills`), `luminaPoints`, the `weapons` they can use, learned `skills`, `gradientAttacks` and `unlearnedSkills`, and for Monoco the `maskWheel` |
+| `pictos` | `id`, `name`, `level`, Lumina `cost`, `mastered`, `stats` and `description`. `stats` is what it adds while worn, at its level, under the game's names for them |
 | `luminas` | The mastered ones: `id`, `name`, `cost`, `description` |
 
 `id` is what goes in a build file; a character's is also the folder name. `name` is what the
@@ -74,7 +75,6 @@ Every weapon comes with these:
 | Field | What it says |
 | --- | --- |
 | `level` | The level it is at |
-| `equipped` | Whether this character is holding it now |
 | `element` | As the game names it. Left out if it has none of its own |
 | `power` | The power in this character's hands (`TotalDamage`), made of the weapon's own (`BaseDamage`) and what the character's attributes add by its scaling (`ScalingDamage`). Zeroes are left out |
 | `stats` | What the weapon itself adds at its level, whoever holds it, under the game's names for them |

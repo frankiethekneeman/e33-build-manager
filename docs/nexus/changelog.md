@@ -2,9 +2,10 @@
 
 - Hold **Export Catalog** on the party screen to write catalog.json: every weapon,
   Picto, Lumina and skill you have, under its internal and on-screen names, with your party,
-  levels, skill points, Colours of Lumina and upgrade materials. Skills come with their AP cost,
-  description and mechanics, marking what is equipped and which Luminas each character has on, along with the ones still to learn on each tree. Weapons come with their element, power, stats, scaling,
-  passives and coming upgrade costs, and Pictos and Luminas with what they do. Pictos also list the stats they add.
+  what each character has on, levels, skill points, Colours of Lumina and upgrade materials.
+  Skills come with their AP cost, description and mechanics, along with the ones still to
+  learn on each tree. Weapons come with their element, power, stats, scaling, passives and
+  coming upgrade costs, and Pictos and Luminas with what they do, Pictos with their stats too.
 - A guide to writing and sharing build files, linked from README.txt and the mod page.
 - Build files can be checked and completed by editors that read JSON Schema. New Build and
   the shipped builds point at the schema.

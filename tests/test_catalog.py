@@ -86,7 +86,6 @@ def test_catalog_describes_an_owned_picto(lua: LuaRuntime, mod: Path) -> None:
         "level": 4,
         "cost": 10,
         "mastered": True,
-        "wornBy": "Lune",
         "stats": {},
         "description": "",
     }
@@ -535,20 +534,6 @@ def test_catalog_keeps_a_weapon_when_the_game_will_not_give_its_power(
     assert "power" not in _weapon(lua, mod)
 
 
-def test_catalog_marks_the_weapon_a_character_is_holding(lua: LuaRuntime, mod: Path) -> None:
-    lua.execute('weapon = "Lunerim"')
-    weapons = _find(_export(lua, mod)["characters"], "Lune")["weapons"]
-    assert isinstance(weapons, list)
-    assert [entry["id"] for entry in weapons if entry["equipped"]] == ["Lunerim"]
-
-
-def test_catalog_marks_the_skills_in_a_characters_slots(lua: LuaRuntime, mod: Path) -> None:
-    lua.execute('slots = { [0] = "Immolation", [1] = false }')
-    skills = _find(_export(lua, mod)["characters"], "Lune")["skills"]
-    assert isinstance(skills, list)
-    assert [entry["id"] for entry in skills if entry["equipped"]] == ["Immolation"]
-
-
 def _upgrades(lua: LuaRuntime, mod: Path, level: int) -> list[dict[str, object]]:
     lua.execute(f"levels.Lunerim = {level}")
     upgrades = _weapon(lua, mod)["upgrades"]
@@ -593,8 +578,36 @@ def test_catalog_keeps_a_weapon_when_the_game_will_not_price_it(lua: LuaRuntime,
     assert "upgrades" not in _weapon(lua, mod)
 
 
-def test_catalog_lists_the_luminas_a_character_has_on_beyond_their_pictos(
-    lua: LuaRuntime, mod: Path
-) -> None:
-    lune = _find(_export(lua, mod)["characters"], "Lune")
-    assert lune["equippedLuminas"] == ["OldLumina"]
+def _loadout(lua: LuaRuntime, mod: Path, character: str) -> object:
+    loadouts = _export(lua, mod)["loadouts"]
+    assert isinstance(loadouts, list)
+    return next(entry["loadout"] for entry in loadouts if entry["character"] == character)
+
+
+def test_catalog_gives_each_characters_loadout(lua: LuaRuntime, mod: Path) -> None:
+    loadouts = _export(lua, mod)["loadouts"]
+    assert isinstance(loadouts, list)
+    assert [entry["character"] for entry in loadouts] == ["Lune", "Sciel"]
+
+
+def test_catalog_gives_a_loadout_as_a_build_file_holds_it(lua: LuaRuntime, mod: Path) -> None:
+    assert _loadout(lua, mod, "Lune") == {
+        "weapon": "Potierim",
+        "pictos": ["AutoShell"],
+        "luminas": ["OldLumina"],
+        "skills": ["OldSkill"],
+    }
+
+
+def test_catalog_gives_a_loadouts_skills_in_slot_order(lua: LuaRuntime, mod: Path) -> None:
+    lua.execute('slots = { [0] = "Tremor", [1] = "IceGust" }')
+    loadout = _loadout(lua, mod, "Lune")
+    assert isinstance(loadout, dict)
+    assert loadout["skills"] == ["Tremor", "IceGust"]
+
+
+def test_catalog_says_what_is_worn_only_in_the_loadouts(lua: LuaRuntime, mod: Path) -> None:
+    catalog = _export(lua, mod)
+    del catalog["loadouts"]
+    text = json.dumps(catalog)
+    assert not [word for word in ("wornBy", "equipped", "equippedLuminas") if f'"{word}"' in text]

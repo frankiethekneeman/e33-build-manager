@@ -30,28 +30,6 @@ function store.free_name(character)
     return "Build " .. number
 end
 
-local function read_loadout(data)
-    local weapon, worn = nil, {}
-    local equipment = game.list_gear(data)
-    for _, gear in ipairs(equipment) do
-        if gear.kind == game.WEAPON then
-            weapon = gear.id
-        elseif gear.kind == game.PICTO then
-            worn[#worn + 1] = gear
-        end
-    end
-    table.sort(worn, function(a, b)
-        return a.index < b.index
-    end)
-    local loadout = { weapon = weapon, pictos = {} }
-    for position, gear in ipairs(worn) do
-        loadout.pictos[position] = gear.id
-    end
-    loadout.luminas = game.list_chosen_luminas(data, equipment)
-    loadout.skills = game.list_equipped_skills(data)
-    return loadout
-end
-
 -- Laid out for a person to read and edit. The schema line lets an editor check it.
 local function encode(name, character, loadout)
     local function list(values)
@@ -99,7 +77,7 @@ end
 function store.save(character, name)
     assert(not store.taken(character, name), "there is already a build called " .. name)
     local data = assert(game.find_character(character), character .. " was not found")
-    local loadout = read_loadout(data)
+    local loadout = game.read_loadout(data)
     assert(loadout.weapon, character .. " has no weapon to save")
     local stem = folder.ensure(character) .. "/" .. file_stem(name)
     local path, number = stem .. ".json", 1
