@@ -616,9 +616,9 @@ def test_catalog_says_what_is_worn_only_in_the_loadouts(lua: LuaRuntime, mod: Pa
     assert not [word for word in ("wornBy", "equipped", "equippedLuminas") if f'"{word}"' in text]
 
 
-def _validator(mod: Path) -> Draft7Validator:
+def _validator() -> Draft7Validator:
     build, catalog = (
-        json.loads((mod / f"schema/{kind}.schema.json").read_text(encoding="utf-8"))
+        json.loads((_ROOT / f"schema/{kind}.schema.json").read_text(encoding="utf-8"))
         for kind in ("build", "catalog")
     )
     # The catalog's loadouts are the build schema's, found beside it.
@@ -673,22 +673,39 @@ def _declared(schema: object) -> set[str]:
     return set()
 
 
-def test_the_export_points_at_the_schema_shipped_with_it(lua: LuaRuntime, mod: Path) -> None:
-    pointed = _export(lua, mod)["$schema"]
-    assert (mod / str(pointed)).resolve() == (mod / "schema/catalog.schema.json").resolve()
+@pytest.mark.parametrize(
+    ("version", "ref"),
+    [("1.4.0\n", "v1.4.0"), ("some-branch\n", "some-branch"), ("fix/the-thing\n", "fix/the-thing")],
+    ids=["release", "branch", "branch with a slash"],
+)
+def test_the_export_points_at_the_schema_published_for_its_version(
+    lua: LuaRuntime, mod: Path, version: str, ref: str
+) -> None:
+    (mod / "version.txt").write_text(version)
+    assert _export(lua, mod)["$schema"] == (
+        "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/"
+        f"{ref}/schema/catalog.schema.json"
+    )
+
+
+def test_the_export_points_at_the_newest_schema_without_a_version(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    (mod / "version.txt").unlink()
+    assert "/main/schema/" in str(_export(lua, mod)["$schema"])
 
 
 @pytest.mark.parametrize("made", ["", _EVERY_FIELD], ids=["plain", "every field"])
 def test_the_export_matches_its_schema(lua: LuaRuntime, mod: Path, made: str) -> None:
     lua.execute(made)
-    assert [error.message for error in _validator(mod).iter_errors(_export(lua, mod))] == []
+    assert [error.message for error in _validator().iter_errors(_export(lua, mod))] == []
 
 
 def test_the_catalog_schema_names_no_field_the_export_never_writes(
     lua: LuaRuntime, mod: Path
 ) -> None:
     lua.execute(_EVERY_FIELD)
-    schema = json.loads((mod / "schema/catalog.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((_ROOT / "schema/catalog.schema.json").read_text(encoding="utf-8"))
     assert _declared(schema) - _keys(_export(lua, mod)) == set()
 
 
@@ -697,4 +714,4 @@ def test_the_catalog_schema_refuses_a_field_it_does_not_name(lua: LuaRuntime, mo
     pictos = catalog["pictos"]
     assert isinstance(pictos, list)
     pictos[0]["wornBy"] = "Lune"
-    assert not _validator(mod).is_valid(catalog)
+    assert not _validator().is_valid(catalog)

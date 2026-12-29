@@ -12,7 +12,7 @@ YOUR BUILDS
   here: everything you have, with levels, stats, what is equipped
   and what weapon upgrades cost.
   To write or share one:
-  https://github.com/frankiethekneeman/e33-build-manager/blob/v{version}/docs/builds.md
+  https://github.com/frankiethekneeman/e33-build-manager/blob/{ref}/docs/builds.md
 
 SETTINGS
   settings.json appears once you've reached the title screen.

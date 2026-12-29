@@ -1,5 +1,5 @@
 {
-  "$schema": "../../schema/build.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/{ref}/schema/build.schema.json",
   "name": "Empty",
   "loadout": {
     "pictos": [],

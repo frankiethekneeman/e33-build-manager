@@ -20,7 +20,7 @@ made by hand if it is not there.
 
 ```json
 {
-  "$schema": "../../schema/build.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/v1.1.0/schema/build.schema.json",
   "name": "Boss",
   "character": "Maelle",
   "loadout": {
@@ -40,7 +40,7 @@ made by hand if it is not there.
 | `loadout.pictos` | Yes, may be empty | Up to 3 |
 | `loadout.luminas` | Yes, may be empty | As many as the character's Lumina points allow |
 | `loadout.skills` | Yes, may be empty | Up to 6 |
-| `$schema` | No | For editors; the mod ignores it |
+| `$schema` | No | Where editors find the format, for the version named in it. The mod ignores it |
 
 A build replaces what is on: an empty list takes everything in it off.
 
@@ -51,7 +51,7 @@ A character's own build hides a build in `Everyone` with the same name.
 Items and skills go by the game's internal names, which are often nothing like the names on
 screen. Holding **Export Catalog** on the party screen (T, or click the right stick) writes
 both to `ue4ss/Mods/BuildManager/catalog.json`, in the format
-[`catalog.schema.json`](../mod/BuildManager/schema/catalog.schema.json) describes:
+[`catalog.schema.json`](../schema/catalog.schema.json) describes:
 
 | List | Each entry |
 | --- | --- |
@@ -118,7 +118,7 @@ It names the build each character is to wear:
 
 ```json
 {
-  "$schema": "../../schema/party.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/v1.1.0/schema/party.schema.json",
   "name": "Boss",
   "builds": { "Maelle": "Boss", "Lune": "Boss" }
 }
@@ -128,7 +128,7 @@ Or one build name for every character you have:
 
 ```json
 {
-  "$schema": "../../schema/party.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/v1.1.0/schema/party.schema.json",
   "name": "Empty",
   "everyone": "Empty"
 }
@@ -140,8 +140,8 @@ all or nothing: if any one build cannot be worn, nobody is dressed.
 ## Checking a file as you write it
 
 An editor that reads JSON Schema, such as Visual Studio Code, follows the `$schema` line:
-it marks mistakes, completes field names and explains each one. The line works for files
-left in their folders. A schema cannot know what you own, so the rules below are still
+it marks mistakes, completes field names and explains each one. It points at the schema for
+that version of the mod, on GitHub, so the editor needs to reach it. A schema cannot know what you own, so the rules below are still
 checked in the game.
 
 ## Failed Loads

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../schema/party.schema.json",
+  "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/{ref}/schema/party.schema.json",
   "name": "Empty",
   "everyone": "Empty"
 }

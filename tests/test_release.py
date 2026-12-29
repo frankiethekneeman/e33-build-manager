@@ -1,3 +1,4 @@
+import json
 import shutil
 import zipfile
 from pathlib import Path
@@ -19,8 +20,7 @@ def test_the_release_holds_the_code_builds_notes_and_licence(tmp_path: Path) -> 
     scripts = {f"Scripts/{script.name}" for script in _MOD.glob("Scripts/*.lua")}
     others = {"enabled.txt", "version.txt", "README.txt", "LICENSE"}
     builds = {"Builds/Everyone/empty.json", "Builds/Party/empty.json"}
-    schemas = {f"schema/{kind}.schema.json" for kind in ("build", "party", "catalog")}
-    expected = {f"BuildManager/{name}" for name in scripts | others | builds | schemas}
+    expected = {f"BuildManager/{name}" for name in scripts | others | builds}
     assert _names(release.build_release(_ROOT, tmp_path)) == expected
 
 
@@ -56,3 +56,14 @@ def test_the_script_says_where_the_zip_is(
     monkeypatch.setattr(release, "_ROOT", tmp_path)
     release.main()
     assert Path(capsys.readouterr().out.strip()).is_file()
+
+
+@pytest.mark.parametrize(
+    ("kind", "file"), [("build", "Everyone/empty.json"), ("party", "Party/empty.json")]
+)
+def test_the_releases_builds_point_at_the_schemas_as_of_its_version(
+    tmp_path: Path, kind: str, file: str
+) -> None:
+    with zipfile.ZipFile(release.build_release(_ROOT, tmp_path)) as zipped:
+        build = json.loads(zipped.read(f"BuildManager/Builds/{file}"))
+    assert build["$schema"].endswith(f"/v{release.read_version(_MOD)}/schema/{kind}.schema.json")

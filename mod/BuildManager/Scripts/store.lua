@@ -5,6 +5,7 @@ local game = require("game")
 local json = require("json")
 local folder = require("folder")
 local offered = require("offered")
+local release = require("release")
 
 -- Windows will not give a file these names.
 local RESERVED = { "^con$", "^prn$", "^aux$", "^nul$", "^com%d$", "^lpt%d$" }
@@ -42,11 +43,11 @@ local function encode(name, character, loadout)
         end
         return "[\n" .. table.concat(lines, ",\n") .. "\n    ]"
     end
-    local layout = '{\n  "$schema": "../../schema/build.schema.json",\n'
-        .. '  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
+    local layout = '{\n  "$schema": %s,\n  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
         .. '    "pictos": %s,\n    "luminas": %s,\n    "skills": %s\n  }\n}\n'
     return string.format(
         layout,
+        json.encode(release.schema("build")),
         json.encode(name),
         json.encode(character),
         json.encode(loadout.weapon),

@@ -87,6 +87,11 @@ that CI runs. The tests drive the mod's Lua against a stand-in for the game
 (`tests/fake_ue4ss.lua`). Releases are drafted by the Release action; publishing the draft
 sends it to Nexus ([docs/nexus](docs/nexus/README.md)).
 
+To try a branch in the game, run `uv run python tools/install.py "<UE4SS's Mods folder>"`,
+or set `E33_MODS` to that folder. The installed copy takes the branch's name as its version,
+so its log line says which build is running and its `$schema` links lead to that branch, once
+pushed. Restart the game afterwards.
+
 ## Licence
 
 Copyright (C) 2026 frankiethekneeman. GPL-3.0-or-later; see `LICENSE`.

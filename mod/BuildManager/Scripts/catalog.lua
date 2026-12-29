@@ -9,6 +9,7 @@ local folder = require("folder")
 local skill_entries = require("skills")
 local weapon_entries = require("weapons")
 local upgrades = require("upgrades")
+local release = require("release")
 
 local FILE = "catalog.json"
 local COLOURS = "Consumable_LuminaPoint"
@@ -261,11 +262,12 @@ local function encode_character(character)
 end
 
 local function encode(found)
-    local layout = '{\n  "$schema": "schema/catalog.schema.json",\n  "party": %s,\n  "loadouts": %s,\n  "coloursOfLumina": %s,\n'
+    local layout = '{\n  "$schema": %s,\n  "party": %s,\n  "loadouts": %s,\n  "coloursOfLumina": %s,\n'
         .. '  "upgradeMaterials": %s,\n'
         .. '  "characters": %s,\n  "pictos": %s,\n  "luminas": %s\n}\n'
     return string.format(
         layout,
+        json.encode(release.schema("catalog")),
         json.encode(found.party),
         encode_list(found.loadouts, encode_loadout, "  "),
         json.encode(found.colours),
