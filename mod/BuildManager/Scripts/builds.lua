@@ -7,8 +7,18 @@ local validate = require("validate")
 
 local builds = {}
 
--- Returns the loadout and name of a build the character can use; otherwise nothing, and
--- why not.
+--- A build a character can use.
+---@class Build
+---@field name string
+---@field path string the file's full path
+---@field shared boolean whether it is in the Everyone folder
+---@field cost integer the Lumina points it takes
+
+--- Reads a build file and checks that the character can use it.
+---@param character string internal name
+---@param path string the build file's full path
+---@return Loadout? loadout nil if the build cannot be used
+---@return string|Failure name_or_failure the build's name, or else what was wrong
 local function read_valid(character, path)
     local loaded, owner, loadout, name = pcall(load_build.read, path)
     local problems = loaded and validate(character, loadout) or { game.reason(owner) }
@@ -18,8 +28,9 @@ local function read_valid(character, path)
     return nil, game.reject(path, problems)
 end
 
--- Returns the usable builds as { name, path, shared, cost }, and the rest as
--- { file, problems }.
+---@param character string internal name
+---@return Build[] usable
+---@return Failure[] failures the files that are not offered
 function builds.list(character)
     local usable, failures = {}, {}
     for _, found in ipairs(offered(character)) do
@@ -38,7 +49,10 @@ function builds.list(character)
     return usable, failures
 end
 
--- Checks again first: things may have changed while the list was up.
+--- Dresses the character in a build. It is checked again first: things may have changed while
+--- the list was up.
+---@param character string internal name
+---@param path string the build file's full path
 function builds.use(character, path)
     local loadout, name = read_valid(character, path)
     if loadout then

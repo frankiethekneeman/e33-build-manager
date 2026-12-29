@@ -4,6 +4,7 @@ local game = require("game")
 
 local CARDS = { "", "_1", "_2", "_3", "_4" }
 
+---@param page UObject the party screen
 local function redraw_cards(page)
     for _, suffix in ipairs(CARDS) do
         local card = page["WBP_TeamCard_CharacterStatus" .. suffix]
@@ -13,6 +14,7 @@ local function redraw_cards(page)
     end
 end
 
+--- Redraws the open character page or party screen, so it shows what apply changed.
 return function()
     local page, shown = game.find_open_page()
     if page then

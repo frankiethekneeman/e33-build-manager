@@ -23,6 +23,8 @@ local weapons = {}
 -- The first level of each tier, once the game has been asked.
 local tier_levels
 
+---@param item Item a weapon
+---@return table<string, string> scaling the grade of each attribute it scales with
 local function read_scaling(item)
     local scaling = {}
     item.CurrentAttributeScaling:ForEach(function(key, value)
@@ -35,8 +37,11 @@ local function read_scaling(item)
     return scaling
 end
 
--- The game sorts weapon levels into quality tiers, so the first level of each is found by
--- asking it about one level after another.
+--- The game sorts weapon levels into quality tiers, so the first level of each is found by
+--- asking it about one level after another.
+---@param helpers UObject the game's upgrade helpers
+---@param context Item any item: the game needs one to find the world it is in
+---@return table<integer, integer> levels the first level of each tier
 local function find_tier_levels(helpers, context)
     local first = {}
     for level = 1, LEVELS_SEARCHED do
@@ -48,10 +53,14 @@ local function find_tier_levels(helpers, context)
     return first
 end
 
--- The level each passive unlocks at, by the passive's name. The game gives each passive a
--- tier; with a line in the log, the levels are left out when it will not say.
+--- The game gives each of a weapon's passives a tier.
+---@param item Item a weapon
+---@return table<string, integer> levels the level each passive unlocks at, by the passive's
+--- name; empty, with a line in the log, when the game will not say
 local function find_unlock_levels(item)
     local levels, given = {}, "nothing"
+    ---@param key any one of a passive's name and its tier
+    ---@param value any the other
     local function note(key, value)
         key, value = game.unwrap(key), game.unwrap(value)
         -- Which of the two is the level is told by its type.
@@ -87,6 +96,8 @@ local function find_unlock_levels(item)
     return levels
 end
 
+---@param item Item a weapon
+---@return Passive[] passives in the order they unlock
 local function list_passives(item)
     local levels = find_unlock_levels(item)
     local passives = {}
@@ -103,9 +114,12 @@ local function list_passives(item)
     return passives
 end
 
--- The power the game shows for the weapon in this character's hands, with its parts: the
--- weapon's own, and what the character's attributes add by its scaling, under the game's names
--- for them. Nil, with a line in the log, when the game will not say.
+--- The power the game shows for the weapon in this character's hands, with its parts: the
+--- weapon's own, and what the character's attributes add by its scaling.
+---@param data CharacterData
+---@param item Item a weapon
+---@return table<string, number>? power amounts under the game's names for them; nil, with a
+--- line in the log, when the game will not say
 function weapons.read_power(data, item)
     -- Each number comes back in a table of its own. The last is for a share by attribute.
     local total, base, scaling, shares = {}, {}, {}, {}
@@ -130,7 +144,10 @@ function weapons.read_power(data, item)
     return power
 end
 
--- Adds what is true of the weapon whoever holds it.
+--- Adds what is true of the weapon whoever holds it.
+---@param entry table the catalog's entry, which is changed
+---@param item Item a weapon
+---@return table entry the same one
 function weapons.add_details(entry, item)
     entry.element = game.enum_name(game.ELEMENT, item.WeaponDefinition[ELEMENT_OF])
     entry.stats = game.read_stats(item)

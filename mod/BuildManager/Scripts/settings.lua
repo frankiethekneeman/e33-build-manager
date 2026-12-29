@@ -11,6 +11,8 @@ local DEFAULTS = '{\n  "partyBuilds": true,\n  "loadedToast": true\n}\n'
 
 local settings = {}
 
+---@return table settings what settings.json holds, writing it first if there is none; empty
+--- when the defaults apply
 local function read()
     local path = folder.beside(FILE)
     local file = io.open(path, "r")
@@ -30,12 +32,14 @@ local function read()
     return found
 end
 
--- Whether the party screen is to offer party builds. It does unless told not to.
+--- Whether the party screen is to offer party builds. It does unless told not to.
+---@return boolean
 function settings.party_builds()
     return read().partyBuilds ~= false
 end
 
--- Whether to say at the title screen that the mod is loaded. It does unless told not to.
+--- Whether to say at the title screen that the mod is loaded. It does unless told not to.
+---@return boolean
 function settings.loaded_toast()
     return read().loadedToast ~= false
 end

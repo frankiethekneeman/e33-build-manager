@@ -17,12 +17,23 @@ local UPGRADES_TO, UPGRADES_AT_LEAST = 20, 10
 
 local weapon_upgrades = {}
 
--- Adds one material an upgrade takes to those found, by the material's name.
+--- How many of each material an upgrade takes, by the material's internal name.
+---@alias Materials table<string, integer>
+
+--- One upgrade still to be bought.
+---@class Upgrade
+---@field level integer the level it reaches
+---@field materials Materials
+
+---@param materials Materials added to
+---@param quantity table the game's pairing of a material with how many
 local function add_material(materials, quantity)
     materials[quantity[ITEM_ROW].RowName:ToString()] = quantity[QUANTITY]
 end
 
--- What the game says the weapon's next upgrade takes; nothing when it has none.
+---@param system UObject from game.find_upgrade_system
+---@param item Item a weapon
+---@return Materials next what the game says its next upgrade takes; empty when it has none
 local function ask(system, item)
     local answer, materials = {}, {}
     system:GetItemInstanceUpgradeCost(item, answer)
@@ -32,7 +43,9 @@ local function ask(system, item)
     return materials
 end
 
--- What the table says the upgrade into a level takes; nil past the top level.
+---@param quantities UObject the game's table of what each upgrade takes
+---@param level integer the level upgraded to
+---@return Materials? materials nil past the top level
 local function look_up(quantities, level)
     local row = quantities:FindRow(tostring(level))
     if row then
@@ -42,6 +55,8 @@ local function look_up(quantities, level)
     end
 end
 
+---@param materials Materials
+---@return string text the same for any two that match, for comparing and for the log
 local function write_out(materials)
     local parts = {}
     for id, quantity in pairs(materials) do
@@ -51,8 +66,11 @@ local function write_out(materials)
     return "{" .. table.concat(parts, ", ") .. "}"
 end
 
--- Whether the table says what the game says about every weapon's next upgrade. A difference
--- goes in the log.
+--- Whether the table says what the game says about every weapon's next upgrade. A difference
+--- goes in the log.
+---@param quantities UObject the game's table
+---@param asked table<Item, Materials> what the game says, by weapon
+---@return boolean agrees false too if there was nothing to compare
 local function agrees(quantities, asked)
     local compared = false
     for item, materials in pairs(asked) do
@@ -76,6 +94,11 @@ local function agrees(quantities, asked)
     return compared
 end
 
+---@param item Item a weapon
+---@param next_cost Materials what the game says its next upgrade takes
+---@param quantities UObject? the table, or nil if it is not to be believed
+---@return Upgrade[]? upgrades lowest level first; without the table, only the next one, or
+--- nil if there is none
 local function list_upgrades(item, next_cost, quantities)
     local level = item.CurrentLevel
     if not quantities then
@@ -92,6 +115,8 @@ local function list_upgrades(item, next_cost, quantities)
     return upgrades
 end
 
+---@param items Item[] weapons and Pictos; only the weapons are priced
+---@return table<Item, Upgrade[]> upgrades_by_weapon
 local function price_all(items)
     local system = game.find_upgrade_system()
     local asked = {}
@@ -109,8 +134,10 @@ local function price_all(items)
     return by_weapon
 end
 
--- Returns the further upgrades of each weapon among the items, by item: for each, the level it
--- reaches and what it takes. With a line in the log, none when the game will not say.
+--- The further upgrades of each weapon among the items.
+---@param items Item[]
+---@return table<Item, Upgrade[]> upgrades_by_weapon empty, with a line in the log, when the
+--- game will not say
 function weapon_upgrades.read(items)
     local read, by_weapon = pcall(price_all, items)
     if not read then

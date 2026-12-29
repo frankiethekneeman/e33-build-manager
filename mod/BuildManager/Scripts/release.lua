@@ -7,7 +7,9 @@ local REPOSITORY = "https://raw.githubusercontent.com/frankiethekneeman/e33-buil
 
 local release = {}
 
--- version.txt is the one place the version is written. Nil when it cannot be read.
+--- version.txt is the one place the version is written.
+---@return string? version a number for a release, a branch's name for a development
+--- install; nil when it cannot be read
 function release.version()
     local read, found = pcall(function()
         local file = assert(io.open(folder.beside("version.txt"), "r"))
@@ -18,8 +20,10 @@ function release.version()
     return read and found or nil
 end
 
--- Where the schema for a kind of file is, as it was for this version. A release has a tag
--- named for its number; a development install is named for its branch.
+--- Where the schema for a kind of file is, as it was for this version. A release has a tag
+--- named for its number; a development install is named for its branch.
+---@param kind "build"|"party"|"catalog"
+---@return string url
 function release.schema(kind)
     -- With no version to go by, the newest is the best guess.
     local version = release.version() or "main"

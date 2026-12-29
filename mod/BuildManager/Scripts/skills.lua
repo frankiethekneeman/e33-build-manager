@@ -25,7 +25,10 @@ local CHARGE = BATTLE
 
 local skills = {}
 
--- A record's lists stay when empty, to show that the game lists nothing there.
+--- A record's lists stay when empty, to show that the game lists nothing there.
+---@param array UObject a game array of enumeration values
+---@param enum string where the game keeps that enumeration
+---@return string[] names
 local function list(array, enum)
     local found = {}
     array:ForEach(function(_, element)
@@ -34,7 +37,8 @@ local function list(array, enum)
     return found
 end
 
--- Stains by element.
+---@param map UObject a game map from element to a number of stains
+---@return table<string, integer> stains by element's name, leaving out zeroes
 local function count(map)
     local found = {}
     map:ForEach(function(key, value)
@@ -47,6 +51,8 @@ local function count(map)
     return found
 end
 
+---@param value number
+---@return number? value nil for zero or less, so the field is left out
 local function positive(value)
     return value > 0 and value or nil
 end
@@ -111,8 +117,10 @@ local MECHANICS = {
     },
 }
 
--- The parts of a skill, one of which holds what it does with a mechanic. Most are in the
--- list its native class holds, and a few in the two places its own class adds.
+--- The parts of a skill, one of which holds what it does with a mechanic. Most are in the
+--- list its native class holds, and a few in the two places its own class adds.
+---@param skill UObject
+---@return UObject[] parts some may not be valid
 local function list_parts(skill)
     local parts = {}
     skill.SkillComponentList:ForEach(function(_, element)
@@ -125,6 +133,8 @@ local function list_parts(skill)
     return parts
 end
 
+---@param skill UObject one of the game's skills
+---@return table entry what the catalog says of it, with a field for each mechanic it uses
 function skills.describe(skill)
     local entry = {
         id = skill.NameID:ToString(),
@@ -145,8 +155,8 @@ function skills.describe(skill)
     return entry
 end
 
--- The masks in order round Monoco's wheel as the game sets it up, or nil, with a line in the
--- log, when it cannot be read.
+--- The masks in order round Monoco's wheel as the game sets it up.
+---@return string[]? masks nil, with a line in the log, when the wheel cannot be read
 function skills.mask_wheel()
     local read, masks = pcall(function()
         local component = game.find_object(WHEEL)
@@ -160,7 +170,11 @@ function skills.mask_wheel()
     return masks
 end
 
--- A node's entry, or nil for one the game keeps hidden or the player has learned.
+---@param node table one node of a skill tree
+---@param learnt table<string, UObject> from game.collect_skills
+---@param held table<string, Stack> from game.collect_stacks
+---@return table? entry nil for a skill the player has learned, or one the game keeps hidden:
+--- a secret, or one needing an item not held
 local function read_node(node, learnt, held)
     local skill = node[NODE_SKILL]
     local item = node[NODE_ITEM].RowName:ToString()
@@ -175,8 +189,12 @@ local function read_node(node, learnt, held)
     return entry
 end
 
--- The skills on the character's tree still to be learned, each with the skills it is
--- joined to. `learnt` is by lower-cased name and `held` by the name of the item.
+--- The skills on the character's tree still to be learned, each with the skills it is joined
+--- to.
+---@param data CharacterData
+---@param learnt table<string, UObject> from game.collect_skills
+---@param held table<string, Stack> from game.collect_stacks
+---@return table[] unlearned
 function skills.list_unlearned(data, learnt, held)
     local graph = data.SkillGraph
     assert(graph:IsValid(), "a skill tree was not found")
@@ -187,6 +205,8 @@ function skills.list_unlearned(data, learnt, held)
             unlearned[entry.id:lower()] = entry
         end
     end)
+    ---@param from string a skill's internal name
+    ---@param to string the skill it is joined to
     local function link(from, to)
         local entry, other = unlearned[from:lower()], to:lower()
         -- A neighbour that is hidden is not named.

@@ -15,7 +15,19 @@ local FOLDER = "Party"
 
 local parties = {}
 
--- A member for each character the player has.
+--- One character's part in a party build.
+---@class PartyMember
+---@field character string internal name
+---@field build string the name of the build they are to wear
+---@field loadout Loadout? that build's, once it has been found
+
+--- A party build that can be used.
+---@class Party
+---@field name string
+---@field path string
+
+---@param build string a build's name
+---@return PartyMember[] members every character the player has, each to wear it
 local function everyone(build)
     local members = {}
     for position, member in ipairs(game.list_roster()) do
@@ -24,6 +36,8 @@ local function everyone(build)
     return members
 end
 
+---@param builds any a party file's "builds": build names by character
+---@return PartyMember[] members it is an error if it is not such a pairing
 local function named(builds)
     assert(type(builds) == "table" and next(builds), "a party file needs builds")
     local members = {}
@@ -37,7 +51,10 @@ local function named(builds)
     return members
 end
 
--- Returns the name and the members, as { character, build }, in a steady order.
+--- Reads a party file. It is an error if it is not well formed.
+---@param path string
+---@return string name
+---@return PartyMember[] members in order of character
 local function read(path)
     local file = assert(io.open(path, "r"), "cannot open " .. path)
     local text = file:read("a")
@@ -59,7 +76,10 @@ local function read(path)
     return party.name, members
 end
 
--- The loadout of the one build the character is offered that has the name.
+---@param character string internal name
+---@param name string a build's name
+---@return Loadout loadout of the one build of that name the character is offered; it is an
+--- error for there to be none, or more than one
 local function find_build(character, name)
     assert(game.find_character(character), "you have no character called " .. character)
     local found = {}
@@ -74,7 +94,9 @@ local function find_build(character, name)
     return found[1]
 end
 
--- Fills in each member's loadout and returns every reason the party cannot be dressed.
+--- Fills in each member's loadout and returns every reason the party cannot be dressed.
+---@param members PartyMember[]
+---@return string[] problems empty if it can
 local function find_problems(members)
     local problems, dressed, claimed = {}, {}, {}
     for _, member in ipairs(members) do
@@ -102,7 +124,9 @@ local function find_problems(members)
     return problems
 end
 
--- Returns the name and members of a usable party build; otherwise nothing, and why not.
+---@param path string a party file
+---@return string? name nil if the party build cannot be used
+---@return PartyMember[]|Failure members_or_failure its members, or else what was wrong
 local function read_valid(path)
     local loaded, name, members = pcall(read, path)
     local problems = loaded and find_problems(members) or { game.reason(name) }
@@ -112,7 +136,8 @@ local function read_valid(path)
     return nil, game.reject(path, problems)
 end
 
--- Returns the usable party builds as { name, path }, and the rest as { file, problems }.
+---@return Party[] usable
+---@return Failure[] failures
 function parties.list()
     local usable, failures = {}, {}
     for _, path in ipairs(folder.list(FOLDER)) do
@@ -126,6 +151,7 @@ function parties.list()
     return usable, failures
 end
 
+---@param character string internal name
 local function strip_pictos(character)
     local data = assert(game.find_character(character), character .. " was not found")
     for _, gear in ipairs(game.list_gear(data)) do
@@ -135,7 +161,9 @@ local function strip_pictos(character)
     end
 end
 
--- Checks again first, then takes every member's Pictos off before dressing anyone.
+--- Dresses the party. It is checked again first, then every member's Pictos come off before
+--- anyone is dressed, as one may be moving from a member to another.
+---@param path string a party file
 function parties.use(path)
     local name, members = read_valid(path)
     if not name then

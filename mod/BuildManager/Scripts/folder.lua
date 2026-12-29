@@ -4,14 +4,16 @@ local FILES = "/Script/BlueprintFileUtils.Default__BlueprintFileUtilsBPLibrary"
 
 local folder = {}
 
--- UE4SS only lists folders inside the game, so the builds live in this mod's own folder.
+--- UE4SS only lists folders inside the game, so the builds live in this mod's own folder.
+---@return table folder the Builds folder, as IterateGameDirectories gives it
 local function builds_root()
     local binaries = IterateGameDirectories().Game.Binaries
     -- The Game Pass version keeps its program in a folder of another name.
     return (binaries.Win64 or binaries.WinGDK).ue4ss.Mods.BuildManager.Builds
 end
 
--- The paths of the build files in the folder, sorted. It need not exist.
+---@param name string a folder in Builds, which need not exist
+---@return string[] paths the full paths of its .json files, sorted
 function folder.list(name)
     local found = builds_root()[name]
     local paths = {}
@@ -24,12 +26,15 @@ function folder.list(name)
     return paths
 end
 
--- The path of a file of this name beside the Builds folder.
+---@param name string a file in the mod's own folder, beside Builds
+---@return string path
 function folder.beside(name)
     return builds_root().__absolute_path .. "/../" .. name
 end
 
--- Returns the folder's path, making the folder if it is not there yet.
+--- Makes a folder in Builds if it is not there yet.
+---@param name string
+---@return string path the folder's full path
 function folder.ensure(name)
     local path = builds_root().__absolute_path .. "/" .. name
     StaticFindObject(FILES):MakeDirectory(path, true)

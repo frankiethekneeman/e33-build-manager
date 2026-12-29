@@ -11,6 +11,8 @@ local LISTS = { "pictos", "luminas", "skills" }
 
 local load_build = { EVERYONE = "Everyone" }
 
+---@param path string
+---@return string text it is an error if the file cannot be opened
 local function read_text(path)
     local file = assert(io.open(path, "r"), "cannot open " .. path)
     local text = file:read("a")
@@ -18,11 +20,21 @@ local function read_text(path)
     return text
 end
 
+---@param value any
+---@param kind type the type it has to be
+---@param label string finishes "the build file needs ..." when it is not
+---@return any value
 local function require_type(value, kind, label)
     assert(type(value) == kind, "the build file needs " .. label)
     return value
 end
 
+--- Reads a build file. It is an error if the file is not a well-formed build; whether a
+--- character can wear it is validate's question.
+---@param path string
+---@return string? character nil for a build in the Everyone folder
+---@return Loadout loadout
+---@return string name
 function load_build.read(path)
     local build = require_type(json.decode(read_text(path)), "table", "to be an object")
     local name = require_type(build.name, "string", "a name")

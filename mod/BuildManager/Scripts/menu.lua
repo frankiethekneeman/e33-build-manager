@@ -18,33 +18,58 @@ local ACCEPTED = 1
 
 local menu = {}
 
--- A window of ours that is on screen. Its kind is "list", "name", "delete", "party" or
--- "failures", and what else it holds follows from that. One of the party screen's has no
--- character.
+---@alias WindowKind "list"|"name"|"delete"|"party"|"failures"
+
+--- What pressing one of our buttons does.
+---@class Action
+---@field call string "toggle", "export", or the name of one of CALLS
+---@field build Build? for "pick": the build on the banner
+---@field path string? for "wear": the party file
+---@field title string? for "failures": the heading of the window it leads to
+---@field failures Failure[]? for "failures"
+---@field total integer? for "failures": how many files there are, usable and not
+---@field ring UObject? for "export": the ring that fills as the button is held
+
+--- A window of ours that is on screen. What it holds beyond the first four fields follows
+--- from its kind.
 ---@class Window
----@field kind string
----@field character string?
+---@field kind WindowKind
+---@field character string? nil for one of the party screen's
 ---@field widget UObject
----@field buttons string[]
----@field [string] any
+---@field buttons string[] full names of the buttons given an Action while it is up
+---@field focusable UObject[]? every button in it that can have focus
+---@field focused UObject? the button that focus is given back to
+---@field by_key boolean? a key is steering, though the game may not say so yet
+---@field title string? "list": its heading
+---@field items { button: UObject, build: Build? }[]? "list": each banner, with its build
+---@field delete UObject? "list": the Delete button
+---@field prompt UObject? "list": the Delete button's key prompt
+---@field deleting boolean? "list": whether the next pick deletes
+---@field name string? "name": the last name typed that can be used
+---@field build Build? "delete": the build in question
 
 -- Our button on each screen that has one, what each of our buttons does, and the window
 -- on screen, if any.
 ---@type table<string, UObject>
 local openers = {}
----@type table<string, table>
+---@type table<string, Action>
 local actions = {}
 ---@type Window?
 local current
 
--- The overview on screen and whose it is, if that is the page being looked at.
+--- The overview on screen, if that is the page being looked at.
+---@return UObject? overview
+---@return string? character whose it is
 local function find_overview()
     local page, shown = game.find_open_page()
     if page and page:GetClass():GetFName():ToString() == OVERVIEW then
+        -- The character comes with the page.
+        ---@cast shown CharacterData
         return page, shown.HardcodedNameID:ToString()
     end
 end
 
+---@param widget UObject a window of ours, which may already be gone
 local function dismiss(widget)
     if widget:IsValid() then
         -- Deactivating first hands controller focus back to the page.
@@ -55,6 +80,7 @@ local function dismiss(widget)
     end
 end
 
+--- Takes down the window on screen, if there is one, and forgets its buttons.
 local function close()
     if not current then
         return
@@ -67,18 +93,28 @@ local function close()
     dismiss(widget)
 end
 
--- Remembers a window that has just gone on screen, so that it can be closed.
+--- Remembers a window that has just gone on screen, so that it can be closed.
+---@param kind WindowKind
+---@param character string? nil on the party screen
+---@param widget UObject
+---@return Window
 local function hold(kind, character, widget)
     current = { kind = kind, character = character, widget = widget, buttons = {} }
     return current
 end
 
+--- Says what a button does for as long as its window is up.
+---@param window Window
+---@param button UObject
+---@param action Action
 local function press(window, button, action)
     local name = button:GetFullName()
     window.buttons[#window.buttons + 1] = name
     actions[name] = action
 end
 
+---@param list Window
+---@return UObject? button the one of its buttons that has keyboard focus
 local function focused_button(list)
     for _, button in ipairs(list.focusable) do
         -- A widget the game has thrown away must not be touched.
@@ -88,15 +124,15 @@ local function focused_button(list)
     end
 end
 
--- A set window moves focus to its list of saved sets when it opens and when the input
--- method changes. We replaced that list, so once it has, focus goes back to our button.
+--- A set window moves focus to its list of saved sets when it opens and when the input method
+--- changes. We replaced that list, so once it has, focus goes back to our button.
 local function restore_focus_soon()
     ExecuteInGameThreadAfterFrames(SETTLE, function()
         menu.restore_focus()
     end)
 end
 
--- Puts focus on the list if none of it has it.
+--- Puts focus on the list if none of it has it.
 function menu.restore_focus()
     local list = current
     if list and list.focused and not focused_button(list) and list.focused:IsValid() then
@@ -104,8 +140,9 @@ function menu.restore_focus()
     end
 end
 
--- "controller", "keys" or "mouse". A key can ask for a window while the game still
--- counts the mouse as in use.
+--- A key can ask for a window while the game still counts the mouse as in use.
+---@param window Window
+---@return "controller"|"keys"|"mouse"
 local function steering(window)
     if game.on_controller() then
         return "controller"
@@ -113,6 +150,9 @@ local function steering(window)
     return (window.by_key or game.is_navigating(window.widget)) and "keys" or "mouse"
 end
 
+--- Makes a window's key prompts suit each way of steering. Only the kinds of window with
+--- prompts to change are here.
+---@type table<"list"|"delete", table<"keys"|"mouse"|"controller", fun(window: Window)>>
 local DRESS = { list = {}, delete = {} }
 
 function DRESS.list.keys(window)
@@ -141,7 +181,8 @@ function DRESS.delete.controller(window)
     widgets.redraw_prompt(window.widget.HoldConfirmActionBinding)
 end
 
--- Key prompts to suit how the player is steering.
+--- Key prompts to suit how the player is steering.
+---@param window Window
 local function dress(window)
     local dresses = DRESS[window.kind]
     if not dresses or (window.kind == "list" and not window.prompt) then
@@ -150,7 +191,9 @@ local function dress(window)
     dresses[steering(window)](window)
 end
 
--- Once the game has finished setting a window up, which would undo what we do now.
+--- Dresses the window once the game has finished setting it up, which would undo what we do
+--- now.
+---@param window Window
 local function dress_soon(window)
     ExecuteInGameThreadAfterFrames(SETTLE, function()
         if current == window then
@@ -159,7 +202,8 @@ local function dress_soon(window)
     end)
 end
 
--- Called before the window moves focus, so this is where the player still is.
+--- The player has switched between controller and keyboard. Called before the window moves
+--- focus, so this is where the player still is.
 function menu.input_changed()
     if current and current.focused then
         current.focused = focused_button(current) or current.focused
@@ -168,7 +212,7 @@ function menu.input_changed()
     end
 end
 
--- An arrow is the keyboard taking over from the mouse, which the game does not announce.
+--- An arrow is the keyboard taking over from the mouse, which the game does not announce.
 function menu.arrow_pressed()
     if current and current.focused then
         current.by_key = true
@@ -177,7 +221,13 @@ function menu.arrow_pressed()
     end
 end
 
--- A last banner leading to what is wrong with the files that are not offered, if any.
+--- Adds a last banner leading to what is wrong with the files that are not offered, if any.
+---@param screen UObject the screen the list opens over
+---@param entries UObject[] the list's banners, added to
+---@param picks Action[] what each banner does, by position; added to
+---@param title string of the window the banner leads to
+---@param failures Failure[]
+---@param total integer how many files there are, usable and not
 local function offer_failures(screen, entries, picks, title, failures, total)
     if #failures > 0 then
         entries[#entries + 1] = widgets.entry(screen, string.format("Failed Loads (%d)", #failures))
@@ -185,7 +235,13 @@ local function offer_failures(screen, entries, picks, title, failures, total)
     end
 end
 
--- Puts a window of banners on screen: what each does, and where the directions lead.
+--- Remembers a window of banners: what each does, and where focus can be.
+---@param kind WindowKind
+---@param character string? nil on the party screen
+---@param widget UObject the window, already on screen
+---@param entries UObject[] its banners
+---@param picks Action[] what each does, by position; a banner may have none
+---@return Window list
 local function hold_list(kind, character, widget, entries, picks)
     local list = hold(kind, character, widget)
     list.focusable = { widget.BackButton }
@@ -199,7 +255,9 @@ local function hold_list(kind, character, widget, entries, picks)
     return list
 end
 
--- As the game's set window does: with the mouse, nothing is lit until a key is pressed.
+--- As the game's set window does: with the mouse, nothing is lit until a key is pressed.
+---@param screen UObject
+---@param list Window
 local function focus_for_keys(screen, list)
     if game.is_navigating(screen) then
         list.focused:SetFocus()
@@ -207,6 +265,9 @@ local function focus_for_keys(screen, list)
     end
 end
 
+--- Opens the character's list of builds.
+---@param overview UObject their overview screen
+---@param character string internal name
 local function show_list(overview, character)
     local usable, failures = builds.list(character)
     local entries, picks = {}, {}
@@ -236,6 +297,8 @@ local function show_list(overview, character)
     end
 end
 
+--- Opens the list of party builds.
+---@param page UObject the party screen
 local function show_parties(page)
     local usable, failures = parties.list()
     local entries, picks = {}, {}
@@ -254,6 +317,10 @@ local function show_parties(page)
     focus_for_keys(page, list)
 end
 
+--- Swaps the list for what is wrong with the files it does not offer.
+---@param screen UObject
+---@param character string? nil on the party screen
+---@param action Action the banner's, with the title, failures and total
 local function show_failures(screen, character, action)
     close()
     local widget, entries = widgets.failures(screen, action.title, action.total, action.failures)
@@ -263,8 +330,9 @@ local function show_failures(screen, character, action)
     focus_for_keys(screen, window)
 end
 
--- The screen a window of this character's belongs to, if it is still the one being looked
--- at. With no character, the party screen.
+--- The screen a window belongs to, if it is still the one being looked at.
+---@param character string? whose overview; nil for the party screen
+---@return UObject? screen
 local function screen_of(character)
     if not character then
         return game.find_party_page()
@@ -275,7 +343,8 @@ local function screen_of(character)
     end
 end
 
--- Opens the list a window came from, unless its screen has gone or a window is up.
+--- Opens the list a window came from, unless its screen has gone or a window is up.
+---@param character string? nil on the party screen
 local function reopen(character)
     local screen = screen_of(character)
     if screen and not current then
@@ -287,16 +356,25 @@ local function reopen(character)
     end
 end
 
+--- Opens the window that names a new build.
+---@param overview UObject
+---@param character string internal name
 local function ask_name(overview, character)
     close()
     local window = hold("name", character, widgets.name_window(overview))
     press(window, window.widget.ConfirmButton, { call = "save" })
     press(window, window.widget.CancelButton, { call = "back" })
     window.name = store.free_name(character)
-    widgets.fill_name_window(window.widget, game.find_character(character), window.name)
+    widgets.fill_name_window(
+        window.widget,
+        game.find_character(character) --[[@as CharacterData]],
+        window.name
+    )
 end
 
--- Keeps the typed name if it can be used; otherwise puts the last good one back.
+--- Keeps the typed name if it can be used; otherwise puts the last good one back.
+---@param window Window the naming window
+---@return boolean kept
 local function accept_name(window)
     local typed = widgets.typed_name(window.widget):match("^%s*(.-)%s*$")
     if typed == window.name then
@@ -310,7 +388,11 @@ local function accept_name(window)
     return true
 end
 
--- `by_key` says a key asked for this, whatever the mouse did last.
+--- Opens the confirmation for deleting a build.
+---@param overview UObject
+---@param character string whose list it was chosen from
+---@param build Build
+---@param by_key boolean? whether a key asked for this, whatever the mouse did last
 local function ask_delete(overview, character, build, by_key)
     close()
     -- A build in Everyone is one file, so it goes from every character's list.
@@ -334,6 +416,8 @@ local function ask_delete(overview, character, build, by_key)
     end
 end
 
+---@param window Window the confirmation
+---@param accepted boolean whether to delete
 local function finish_delete(window, accepted)
     dismiss(window.widget)
     if accepted then
@@ -342,7 +426,9 @@ local function finish_delete(window, accepted)
     reopen(window.character)
 end
 
--- One of the game's confirmations has been answered, and is about to close itself.
+--- One of the game's confirmations has been answered, and is about to close itself.
+---@param widget UObject the confirmation
+---@param response integer EModalUIResponse
 function menu.answered(widget, response)
     local window = current
     if not (window and window.kind == "delete" and widget:GetFullName() == window.widget:GetFullName()) then
@@ -355,6 +441,8 @@ function menu.answered(widget, response)
     end)
 end
 
+---@param list Window a character's list
+---@return Build? build the one with keyboard focus
 local function focused_build(list)
     for _, item in ipairs(list.items) do
         if item.build and item.button:IsValid() and item.button:HasKeyboardFocus() then
@@ -363,6 +451,8 @@ local function focused_build(list)
     end
 end
 
+---@param list Window a character's list
+---@return Build? build the one under the mouse
 local function hovered_build(list)
     for _, item in ipairs(list.items) do
         if item.build and item.button:IsValid() and item.button:IsHovered() then
@@ -371,7 +461,7 @@ local function hovered_build(list)
     end
 end
 
--- A right click on a build asks to delete it.
+--- A right click on a build asks to delete it.
 function menu.right_clicked()
     local list = current
     if not (list and list.kind == "list") then
@@ -380,22 +470,37 @@ function menu.right_clicked()
     local build = hovered_build(list)
     local overview, character = find_overview()
     if build and character == list.character then
+        -- A list has a character, and a character comes with their overview.
+        ---@cast overview UObject
+        ---@cast character string
         ask_delete(overview, character, build)
     end
 end
 
--- Delete the highlighted build. With none, as after clicking the prompt, ask which.
+--- Deletes the highlighted build. With none, as after clicking the prompt, asks which.
+---@param window Window a character's list
+---@param overview UObject
 local function delete_pressed(window, overview)
     local build = hovered_build(window) or focused_build(window)
     if build and not window.deleting then
         -- With the mouse elsewhere, it was the key that pressed the prompt.
-        return ask_delete(overview, window.character, build, not window.delete:IsHovered())
+        ask_delete(overview, window.character, build, not window.delete:IsHovered())
+        return
     end
     window.deleting = not window.deleting
-    widgets.set_title(window.widget, window.deleting and "Delete which build?" or window.title)
+    widgets.set_title(
+        window.widget,
+        window.deleting and "Delete which build?" or window.title --[[@as string]]
+    )
 end
 
--- Puts one of our buttons on a screen, unless it is there, and returns it.
+--- Puts one of our buttons on a screen, unless it is there.
+---@param screen UObject
+---@param place fun(screen: UObject, label: string): UObject, UObject, UObject? makes the
+--- button, returning what was placed, what is pressed, and a hold button's ring
+---@param label string what it says, which also tells it apart on its screen
+---@param call string what pressing it does, as menu.click understands it
+---@return UObject opener what was placed
 local function add_button(screen, place, label, call)
     local name = screen:GetFullName() .. " " .. label
     if not (openers[name] and openers[name]:IsValid()) then
@@ -408,7 +513,8 @@ end
 
 local announced = false
 
--- The title screen is up: say that the mod is running, once a launch, unless told not to.
+--- The title screen is up: say that the mod is running, once a launch, unless told not to.
+---@param screen UObject
 function menu.title_shown(screen)
     if not announced and screen:IsValid() and settings.loaded_toast() then
         announced = true
@@ -416,9 +522,10 @@ function menu.title_shown(screen)
     end
 end
 
--- The party screen always offers the catalog. Its Party Builds button is there only if the
--- player wants party builds. Asked each time the screen appears, so it can be turned off
--- and on while the game runs.
+--- The party screen always offers the catalog. Its Party Builds button is there only if the
+--- player wants party builds. Asked each time the screen appears, so it can be turned off
+--- and on while the game runs.
+---@param page UObject
 function menu.party_shown(page)
     if not page:IsValid() then
         return
@@ -435,13 +542,15 @@ function menu.party_shown(page)
     end
 end
 
+--- The party screen has been left, so a window of its closes.
 function menu.party_left()
     if current and not current.character then
         close()
     end
 end
 
--- The mouse moving on to one of our buttons is the only sign that it has taken over.
+--- The mouse moving on to one of our buttons is the only sign that it has taken over.
+---@param button UObject any button the pointer moved on to
 function menu.hovered(button)
     local window = current
     if not window or not button:IsHovered() then
@@ -458,12 +567,13 @@ function menu.hovered(button)
     end
 end
 
--- Whether any window of ours is on screen.
+--- Whether any window of ours is on screen.
+---@return boolean
 function menu.showing()
     return current ~= nil
 end
 
--- Esc cancels a confirmation, if the game has not already answered it by then.
+--- Esc cancels a confirmation, if the game has not already answered it by then.
 function menu.escape_pressed()
     local window = current
     if window and window.kind == "delete" then
@@ -472,6 +582,8 @@ function menu.escape_pressed()
     end
 end
 
+--- A character's overview has appeared, or changed character.
+---@param overview UObject
 function menu.overview_shown(overview)
     if not overview:IsValid() then
         return
@@ -483,6 +595,8 @@ function menu.overview_shown(overview)
     end
 end
 
+--- One of the game's windows of a kind we borrow has closed; it may or may not be ours.
+---@param widget UObject
 function menu.window_closed(widget)
     -- The game's own windows close too.
     local window = current
@@ -498,7 +612,8 @@ function menu.window_closed(widget)
     end
 end
 
--- The game has checked a name typed into one of its name fields.
+--- The game has checked a name typed into one of its name fields.
+---@param field UObject
 function menu.name_committed(field)
     if current and current.kind == "name" then
         if field:GetFullName() == current.widget.GearSetEditableName:GetFullName() then
@@ -507,16 +622,19 @@ function menu.name_committed(field)
     end
 end
 
+--- The whole character menu has closed.
 function menu.menu_closed()
     close()
 end
 
+--- Closes the window on screen, or else opens the list for the screen being looked at.
 function menu.toggle()
     if current then
         return close()
     end
     local overview, character = find_overview()
     if overview then
+        ---@cast character string
         return show_list(overview, character)
     end
     local page = game.find_party_page()
@@ -526,12 +644,16 @@ function menu.toggle()
     end
 end
 
--- Whether a widget is one of our buttons.
+--- Whether a widget is one of our buttons.
+---@param name string the widget's full name
+---@return boolean
 function menu.owns(name)
     return actions[name] ~= nil
 end
 
--- What the buttons in our windows do. Each is given the window it was pressed in.
+--- What the buttons in our windows do, by their Action's call. Each is given the window it was
+--- pressed in, the screen that window belongs to and the Action, and takes what it needs.
+---@type table<string, fun(window: Window, screen?: UObject, action?: Action)>
 local CALLS = {}
 
 function CALLS.close()
@@ -576,7 +698,8 @@ function CALLS.save(window)
     end
 end
 
--- The export prompt has been held for long enough.
+--- The export prompt has been held for long enough.
+---@param prompt Action the prompt's, with its ring
 local function export(prompt)
     local page = game.find_party_page()
     if not page then
@@ -593,23 +716,28 @@ local function export(prompt)
     end
 end
 
+--- One of our buttons has been pressed.
+---@param name string the button's full name
 function menu.click(name)
     local action = actions[name]
     if not action then
         return
     end
     if action.call == "toggle" then
-        return menu.toggle()
+        menu.toggle()
+        return
     end
     if action.call == "export" then
-        return export(action)
+        export(action)
+        return
     end
     -- Any other button of ours belongs to the window on screen.
     local window = assert(current)
     local screen = screen_of(window.character)
     -- Nothing is done once the screen the window belongs to has gone.
     if not screen then
-        return close()
+        close()
+        return
     end
     CALLS[action.call](window, screen, action)
 end

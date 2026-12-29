@@ -4,6 +4,8 @@
 
 local game = require("game")
 
+---@param data CharacterData
+---@return string[] names of every passive in effect, from gear and Luminas alike
 local function list_passives(data)
     local names = {}
     data.EquippedPassiveEffects:ForEach(function(_, element)
@@ -12,7 +14,19 @@ local function list_passives(data)
     return names
 end
 
--- Find everything before changing anything, so a missing part leaves the character alone.
+--- A loadout's names turned into the game's objects.
+---@class Plan
+---@field data CharacterData
+---@field system UObject the character's skill system
+---@field unlocked table<string, UObject> learned skills, by name in lower case
+---@field weapon Item? nil to keep the one held
+---@field pictos Item[] in slot order
+---@field skills UObject[] in slot order
+
+--- Finds everything before anything is changed, so a missing part leaves the character alone.
+---@param character string internal name
+---@param loadout Loadout
+---@return Plan plan it is an error for any part to be missing
 local function resolve(character, loadout)
     local data = assert(game.find_character(character), character .. " was not found")
     local system = game.find_skill_system(data)
@@ -30,7 +44,9 @@ local function resolve(character, loadout)
     return plan
 end
 
--- With all gear off, whatever passives remain are Luminas. Gear brings its own back.
+--- Takes off the weapon, Pictos and Luminas. With all gear off, whatever passives remain are
+--- Luminas; gear brings its own back.
+---@param data CharacterData
 local function strip(data)
     for _, gear in ipairs(game.list_gear(data)) do
         if gear.kind == game.WEAPON or gear.kind == game.PICTO then
@@ -42,7 +58,11 @@ local function strip(data)
     end
 end
 
--- The game only takes a weapon into an empty slot.
+--- The game only takes a weapon into an empty slot. It is an error if it refuses this one,
+--- and `old` goes back.
+---@param data CharacterData
+---@param item Item the weapon to hold
+---@param old Item? the weapon held before
 local function equip_weapon(data, item, old)
     local id = item.ItemDefinitionID:ToString()
     data:EquipItemInstanceInSlot(game.slot(game.WEAPON, 0), item)
@@ -58,6 +78,8 @@ local function equip_weapon(data, item, old)
     error("the game refused " .. id)
 end
 
+---@param data CharacterData
+---@return Item? weapon the one in hand
 local function find_weapon(data)
     for _, gear in ipairs(game.list_gear(data)) do
         if gear.kind == game.WEAPON then
@@ -66,6 +88,8 @@ local function find_weapon(data)
     end
 end
 
+---@param loadout Loadout
+---@param plan Plan what resolve found for it
 local function change(loadout, plan)
     local data = plan.data
     local old = find_weapon(data)
@@ -90,6 +114,9 @@ local function change(loadout, plan)
     end
 end
 
+--- Puts a character into a loadout.
+---@param character string internal name
+---@param loadout Loadout one that validate has passed
 return function(character, loadout)
     change(loadout, resolve(character, loadout))
 end

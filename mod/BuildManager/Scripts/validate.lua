@@ -6,6 +6,13 @@ local game = require("game")
 
 local LIMITS = { pictos = 3, skills = 6 }
 
+--- Adds a problem, formatted as string.format would.
+---@alias Reject fun(form: string, ...: any)
+
+--- Each check takes what it needs of these, and reports what is wrong through `reject`.
+---@param _ CharacterData
+---@param loadout Loadout
+---@param reject Reject
 local function check_lists(_, loadout, reject)
     for _, key in ipairs({ "pictos", "luminas", "skills" }) do
         local seen = {}
@@ -21,20 +28,28 @@ local function check_lists(_, loadout, reject)
     end
 end
 
+---@param data CharacterData
+---@param loadout Loadout
+---@param reject Reject
 local function check_weapon(data, loadout, reject)
     if not loadout.weapon then
         return
     end
     local item = game.find_item(loadout.weapon)
     if not item then
-        return reject("weapon %s is not owned", loadout.weapon)
+        reject("weapon %s is not owned", loadout.weapon)
+        return
     end
     if not game.can_wield(data, item) then
         reject("%s is not a weapon this character can use", loadout.weapon)
     end
 end
 
--- A Picto has one wearer, so never take one from somebody else unasked.
+--- A Picto has one wearer, so never take one from somebody else unasked.
+---@param data CharacterData
+---@param loadout Loadout
+---@param reject Reject
+---@param freed table<string, true> characters whose Pictos will come off first
 local function check_pictos(data, loadout, reject, freed)
     local own_name = data.HardcodedNameID:ToString()
     for _, id in ipairs(loadout.pictos) do
@@ -57,6 +72,9 @@ local function check_pictos(data, loadout, reject, freed)
     end
 end
 
+---@param data CharacterData
+---@param loadout Loadout
+---@param reject Reject
 local function check_skills(data, loadout, reject)
     local unlocked = game.collect_skills(game.find_skill_system(data))
     for _, name in ipairs(loadout.skills) do
@@ -69,6 +87,9 @@ local function check_skills(data, loadout, reject)
     end
 end
 
+---@param data CharacterData
+---@param loadout Loadout
+---@param reject Reject
 local function check_luminas(data, loadout, reject)
     local slotted = {}
     for _, id in ipairs(loadout.pictos) do
@@ -94,8 +115,16 @@ end
 
 local CHECKS = { check_lists, check_weapon, check_pictos, check_skills, check_luminas }
 
+--- Every reason the loadout cannot be applied. It only reads the game.
+---@param character string internal name
+---@param loadout Loadout
+---@param freed table<string, true>? characters whose Pictos will come off first, so theirs
+--- may be taken
+---@return string[] problems empty if it can be applied
 return function(character, loadout, freed)
     local problems = {}
+    ---@param form string as string.format takes it
+    ---@param ... any what goes into it
     local function reject(form, ...)
         problems[#problems + 1] = form:format(...)
     end
