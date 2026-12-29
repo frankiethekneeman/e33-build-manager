@@ -4,7 +4,7 @@
 -- player has is in it. It only reads the game.
 
 local game = require("game")
-local json = require("json")
+local json = require("vendor.json")
 local folder = require("folder")
 local skill_entries = require("skills")
 local weapon_entries = require("weapons")
@@ -50,8 +50,32 @@ local LUMINA_KEYS = { "id", "name", "cost", "description" }
 -- As a build file orders them.
 local LOADOUT_KEYS = { "weapon", "pictos", "luminas", "skills" }
 
+--- A weapon among the items, with all of it that does not depend on who has it in hand.
+---@class OwnedWeapon
+---@field item Weapon
+---@field entry WeaponEntry
+
+--- Everything the catalog file is written from.
+---@class Found
+---@field party string[]
+---@field loadouts LoadoutEntry[]
+---@field colours integer
+---@field materials MaterialEntry[]
+---@field characters CharacterEntry[]
+---@field pictos PictoEntry[]
+---@field luminas Passive[]
+
+--- One thing to a line of the file.
+---@alias Entry ItemEntry|SkillEntry|MaterialEntry|Loadout|Passive|MechanicEntry|Amounts
+
+--- What a field of an entry holds.
+---@alias Value string|number|boolean|string[]|Passive[]|Upgrade[]|Entry
+
 local catalog = {}
 
+--- What the catalog says of any owned item.
+---@param item Item
+---@return ItemEntry entry id, name and level
 local function describe(item)
     return {
         id = item.ItemDefinitionID:ToString(),
@@ -60,22 +84,27 @@ local function describe(item)
     }
 end
 
--- Each weapon among the items, once, as { item, entry }: the entry holds all that does not
--- depend on who has it in hand.
+--- Describes each weapon once, with all that does not depend on who has it in hand.
+---@param items Item[] weapons and Pictos; only the weapons are described
+---@return OwnedWeapon[] weapons
 local function describe_weapons(items)
     local upgrades = weapon_upgrades.read(items)
     local weapons = {}
     for _, item in ipairs(items) do
         if game.is_weapon(item) then
-            local entry = weapon_entries.add_details(describe(item), item)
-            entry.upgrades = upgrades[item]
-            weapons[#weapons + 1] = { item = item, entry = entry }
+            local weapon = item --[[@as Weapon]]
+            local entry = weapon_entries.add_details(describe(weapon) --[[@as WeaponEntry]], weapon)
+            entry.upgrades = upgrades[weapon]
+            weapons[#weapons + 1] = { item = weapon, entry = entry }
         end
     end
     return weapons
 end
 
--- The entries of the weapons the character can use, each with its power in their hands.
+--- The entries of the weapons the character can use, each with its power in their hands.
+---@param data CharacterData
+---@param weapons OwnedWeapon[] from describe_weapons
+---@return WeaponEntry[] entries
 local function list_weapons(data, weapons)
     local found = {}
     for _, weapon in ipairs(weapons) do
@@ -91,8 +120,12 @@ local function list_weapons(data, weapons)
     return found
 end
 
--- Returns the learned skills that take a slot, the Gradient Attacks, which do not, and
--- those still to be learned.
+---@param data CharacterData
+---@param held table<string, Stack> what is carried, as some skills need an item to be learned
+---@param buys boolean whether the character spends skill points on a tree
+---@return SkillEntry[] skills the learned skills that take a slot
+---@return SkillEntry[] gradients the Gradient Attacks, which do not
+---@return SkillEntry[] unlearned those still to be learned; empty unless `buys`
 local function list_skills(data, held, buys)
     local skills, gradients = {}, {}
     local learnt = game.collect_skills(game.find_skill_system(data))
@@ -104,6 +137,9 @@ local function list_skills(data, held, buys)
     return skills, gradients, unlearned
 end
 
+---@param weapons OwnedWeapon[] from describe_weapons
+---@param stacks table<string, Stack> from game.collect_stacks
+---@return CharacterEntry[] characters
 local function list_characters(weapons, stacks)
     local characters = {}
     for _, member in ipairs(game.list_roster()) do
@@ -127,7 +163,8 @@ local function list_characters(weapons, stacks)
     return characters
 end
 
--- What each character has on, in the shape a build file gives it.
+--- What each character has on, in the shape a build file gives it.
+---@return LoadoutEntry[]
 local function list_loadouts()
     local loadouts = {}
     for _, member in ipairs(game.list_roster()) do
@@ -136,11 +173,14 @@ local function list_loadouts()
     return loadouts
 end
 
+---@param items Item[] weapons and Pictos; only the Pictos are listed
+---@param mastered table<string, true> from game.collect_mastered
+---@return PictoEntry[] pictos
 local function list_pictos(items, mastered)
     local pictos = {}
     for _, item in ipairs(items) do
         if game.is_picto(item) then
-            local picto = describe(item)
+            local picto = describe(item) --[[@as PictoEntry]]
             picto.cost = game.lumina_cost(picto.id)
             picto.mastered = mastered[picto.id] == true
             picto.stats = game.read_stats(item)
@@ -151,6 +191,8 @@ local function list_pictos(items, mastered)
     return pictos
 end
 
+---@param mastered table<string, true> from game.collect_mastered
+---@return Passive[] luminas with their ids and costs
 local function list_luminas(mastered)
     local luminas = {}
     for id in pairs(mastered) do
@@ -161,6 +203,8 @@ local function list_luminas(mastered)
     return luminas
 end
 
+---@param stacks table<string, Stack> from game.collect_stacks
+---@return MaterialEntry[] materials the upgrade materials among them, with their tiers
 local function list_materials(stacks)
     local materials = {}
     for id, stack in pairs(stacks) do
@@ -179,7 +223,10 @@ local OBJECTS = { upgradeNeeds = true, produces = true, scaling = true, stats = 
 
 local encode_value
 
--- JSON laid out for a person to read: fields in the order named, one thing to a line.
+--- JSON laid out for a person to read: fields in the order named, one thing to a line.
+---@param entry Entry
+---@param keys string[] the fields to write, in order; any the entry lacks are skipped
+---@return string
 local function encode_line(entry, keys)
     local fields = {}
     for _, key in ipairs(keys) do
@@ -190,8 +237,13 @@ local function encode_line(entry, keys)
     return "{ " .. table.concat(fields, ", ") .. " }"
 end
 
+---@param key string the field's name, which says whether an empty table is an object
+---@param value Value
+---@return string json on one line
 function encode_value(key, value)
-    if OBJECTS[key] and next(value) == nil then
+    if
+        OBJECTS[key] and next(value --[[@as Entry]]) == nil
+    then
         return "{}"
     end
     if type(value) ~= "table" or next(value) == nil then
@@ -213,6 +265,11 @@ function encode_value(key, value)
     return encode_line(value, keys)
 end
 
+---@generic T
+---@param entries T[]
+---@param encode fun(entry: T): string writes one entry
+---@param indent string the spaces the list itself sits at
+---@return string json one entry to a line
 local function encode_list(entries, encode, indent)
     if #entries == 0 then
         return "[]"
@@ -224,12 +281,18 @@ local function encode_list(entries, encode, indent)
     return "[\n" .. table.concat(lines, ",\n") .. "\n" .. indent .. "]"
 end
 
+---@param entries Entry[]
+---@param keys string[] the fields of each to write, in order
+---@param indent string the spaces the list itself sits at
+---@return string json
 local function encode_things(entries, keys, indent)
     return encode_list(entries, function(entry)
         return encode_line(entry, keys)
     end, indent)
 end
 
+---@param entry LoadoutEntry
+---@return string json
 local function encode_loadout(entry)
     return string.format(
         '{ "character": %s, "loadout": %s }',
@@ -238,6 +301,8 @@ local function encode_loadout(entry)
     )
 end
 
+---@param character CharacterEntry one of list_characters' entries
+---@return string json over several lines
 local function encode_character(character)
     local fields = {
         { "id", json.encode(character.id) },
@@ -260,6 +325,8 @@ local function encode_character(character)
     return "{\n" .. table.concat(lines, ",\n") .. "\n    }"
 end
 
+---@param found Found everything catalog.save gathered
+---@return string json the whole file
 local function encode(found)
     local layout = '{\n  "$schema": %s,\n  "party": %s,\n  "loadouts": %s,\n  "coloursOfLumina": %s,\n'
         .. '  "upgradeMaterials": %s,\n'
@@ -277,7 +344,8 @@ local function encode(found)
     )
 end
 
--- Writes the catalog over any older one, and returns the file's name.
+--- Writes the catalog over any older one.
+---@return string file the file's name
 function catalog.save()
     local items = game.list_items()
     local mastered = game.collect_mastered()

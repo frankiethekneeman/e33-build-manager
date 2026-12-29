@@ -10,7 +10,11 @@ local CLICKED = "/Script/UMG.Widget:ForceLayoutPrepass"
 -- The player is in the world by now, so the menus' classes can be loaded.
 local READY = "/Script/Engine.PlayerController:ClientRestart"
 
--- Call only on the game thread.
+--- Calls into the menu, logging rather than raising what goes wrong. Call only on the game
+--- thread.
+--- Unchecked: whatever the engine hands the hook for that event.
+---@param call string the name of one of menu's functions
+---@param ... any its arguments
 local function run(call, ...)
     local arguments = { ... }
     local worked, problem = pcall(function()
@@ -21,7 +25,10 @@ local function run(call, ...)
     end
 end
 
--- Lets the game finish what it is doing first.
+--- Runs a menu function once the game has finished what it is doing.
+--- Unchecked: as for run.
+---@param call string the name of one of menu's functions
+---@param argument any
 local function after(call, argument)
     ExecuteInGameThreadAfterFrames(2, function()
         run(call, argument)
@@ -64,14 +71,18 @@ local HOVER = { "CommonElements/Buttons/WBP_BaseButton", "BP_OnHovered" }
 
 local hooked = {}
 
--- A widget's function can only be hooked once its class is loaded, and again if it reloads.
+--- A widget's function can only be hooked once its class is loaded, and again if it reloads.
+---@param widget string the widget's asset, from the game's UI folder
+---@param name string the function's name
+---@param callback fun(context: Parameter, ...: Parameter)
 local function hook(widget, name, callback)
     local asset = UI .. widget
     local path = asset .. "." .. widget:match("[^/]+$") .. "_C:" .. name
     LoadAsset(asset)
     local found = StaticFindObject(path)
     if not found:IsValid() then
-        return print(TAG .. "no such event: " .. path .. "\n")
+        print(TAG .. "no such event: " .. path .. "\n")
+        return
     end
     if hooked[path] ~= found:GetAddress() then
         RegisterHook(path, callback)
@@ -88,6 +99,7 @@ RegisterInitGameStatePostHook(function(context)
     end
 end)
 
+--- Hooks every moment in the menus that we answer to.
 local function hook_menus()
     for _, event in ipairs(EVENTS) do
         hook(event[1], event[2], function(context)

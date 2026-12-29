@@ -147,6 +147,18 @@ def test_two_members_cannot_want_the_same_picto(lua: LuaRuntime, mod: Path) -> N
     assert "Picto Fresh is wanted by Lune and Sciel" in str(lua.eval('table.concat(lines, "\\n")'))
 
 
+def test_a_broken_build_still_keeps_its_name_from_a_shared_one(lua: LuaRuntime, mod: Path) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=[""])
+    own = mod / "Builds/Lune/a.json"
+    own.write_text(own.read_text().replace('[""]', "[5]"))
+    shared = mod / "Builds/Everyone"
+    shared.mkdir()
+    loadout: dict[str, list[str]] = {"pictos": [], "luminas": [], "skills": []}
+    (shared / "a.json").write_text(json.dumps({"name": "Boss", "loadout": loadout}))
+    _start(lua, mod)
+    assert lua.eval('#require("offered")("Lune")') == 1
+
+
 def test_two_builds_of_the_same_name_are_refused(lua: LuaRuntime, mod: Path) -> None:
     _swap(mod)
     _build(mod, "Lune", weapon="Potierim", pictos=[], stem="b")

@@ -106,4 +106,4 @@ version moves:
 Copyright (C) 2026 frankiethekneeman. GPL-3.0-or-later; see `LICENSE`.
 
 JSON reading is [rxi/json.lua](https://github.com/rxi/json.lua), MIT; its notice is in
-`Scripts/json.lua`.
+`Scripts/vendor/json.lua`.

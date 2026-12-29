@@ -17,7 +17,8 @@ def _names(archive: Path) -> set[str]:
 
 
 def test_the_release_holds_the_code_builds_notes_and_licence(tmp_path: Path) -> None:
-    scripts = {f"Scripts/{script.name}" for script in _MOD.glob("Scripts/*.lua")}
+    scripts = {script.relative_to(_MOD).as_posix() for script in _MOD.rglob("*.lua")}
+    assert "Scripts/vendor/json.lua" in scripts
     others = {"enabled.txt", "version.txt", "README.txt", "LICENSE"}
     builds = {"Builds/Everyone/empty.json", "Builds/Party/empty.json"}
     expected = {f"BuildManager/{name}" for name in scripts | others | builds}

@@ -28,7 +28,7 @@ def build_release(root: Path, destination: Path, label: str | None = None) -> Pa
     """
     mod = root / "mod/BuildManager"
     files = ["enabled.txt"]
-    files += sorted(f"Scripts/{script.name}" for script in mod.glob("Scripts/*.lua"))
+    files += sorted(script.relative_to(mod).as_posix() for script in mod.glob("Scripts/**/*.lua"))
     # Refuses a version that is not one, though the zip's name leaves it out.
     version = label or read_version(mod)
     # Links lead to the repository as it was: at the release's tag, or on the branch.

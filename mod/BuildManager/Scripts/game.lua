@@ -29,12 +29,18 @@ game.GRADIENT = 2
 -- Where the game keeps the enumeration of elements, which skills and weapons both use.
 game.ELEMENT = "/Game/Gameplay/ElementalTypes/EAttackType.EAttackType"
 
--- An error's message, without where in our code it arose.
+--- An error's message, without where in our code it arose.
+--- Unchecked: whatever was raised, which need not be text.
+---@param problem any what pcall gave when it failed
+---@return string
 function game.reason(problem)
     return (tostring(problem):gsub("^.-%.lua:%d+: ", ""))
 end
 
--- Logs why a file cannot be used, and returns that as { file, problems }.
+--- Logs why a file cannot be used.
+---@param path string the file's full path
+---@param problems string[] every reason
+---@return Failure
 function game.reject(path, problems)
     local file = path:match("[^\\/]+$")
     for _, problem in ipairs(problems) do
@@ -43,22 +49,30 @@ function game.reject(path, problems)
     return { file = file, problems = problems }
 end
 
--- A gear slot, as the game's functions take it.
+--- A gear slot, as the game's functions take it.
+---@param kind integer game.WEAPON or game.PICTO
+---@param index integer which slot of that kind, counted from 0
+---@return EquipmentSlot
 function game.slot(kind, index)
     return { [game.SLOT_TYPE] = kind, [game.SLOT_INDEX] = index }
 end
 
+--- Writes a line to UE4SS.log, marked as ours.
+---@param line string
 function game.log(line)
     print(TAG .. line .. "\n")
 end
 
--- The name the game shows for a value of one of its enumerations, or nil for one it calls
--- invalid. The number, with a line in the log, when the game will not say.
+--- The name the game shows for a value of one of its enumerations.
+---@param path string where the game keeps the enumeration
+---@param value integer the value, as an object holds it
+---@return string? name nil for a value the game calls invalid; the number as text, with a
+--- line in the log, when the game will not say
 function game.enum_name(path, value)
     local read, name = pcall(function()
         local enum = StaticFindObject(path)
         assert(enum:IsValid(), "not found")
-        local reader = StaticFindObject("/Script/Engine.Default__KismetNodeHelperLibrary")
+        local reader = StaticFindObject("/Script/Engine.Default__KismetNodeHelperLibrary") --[[@as EnumHelpers]]
         return reader:GetEnumeratorUserFriendlyName(enum, value):ToString()
     end)
     if not read or name == "" then
@@ -70,7 +84,10 @@ function game.enum_name(path, value)
     end
 end
 
--- UE4SS wraps container elements; values without a wrapper pass through.
+--- UE4SS wraps what a container holds; values without a wrapper pass through.
+--- Unchecked: a container's element, of which the engine says nothing.
+---@param value any
+---@return any
 function game.unwrap(value)
     local wrapped, inner = pcall(function()
         return value:get()
@@ -81,25 +98,36 @@ function game.unwrap(value)
     return value
 end
 
+---@param id string a passive's internal name, which its Picto and Lumina share
+---@return PassiveRow row its row of the game's table
 local function find_passive(id)
-    return StaticFindObject(PASSIVES_TABLE):FindRow(id)
+    local passives = StaticFindObject(PASSIVES_TABLE) --[[@as PassiveTable]]
+    return passives:FindRow(id)
 end
 
+---@param id string a passive's internal name
+---@return integer points what it takes to equip as a Lumina
 function game.lumina_cost(id)
     return find_passive(id)[LUMINA_COST]
 end
 
+---@param id string a passive's internal name
+---@return string name as the game shows it
 function game.lumina_name(id)
-    return find_passive(id)[LUMINA_NAME]:ToString()
+    local name = find_passive(id)[LUMINA_NAME] --[[@as FText]]
+    return name:ToString()
 end
 
 local STAT = "/Game/jRPGTemplate/Enumerations/E_jRPG_StatType.E_jRPG_StatType"
 
--- What a weapon or Picto adds while worn, as the game has worked it out for its level.
+--- What a weapon or Picto adds while worn, as the game has worked it out for its level.
+---@param item Item
+---@return table<string, number> stats amounts by the stat's name; zeroes are left out
 function game.read_stats(item)
     local stats = {}
     item.CurrentStats:ForEach(function(key, value)
-        local stat, amount = game.enum_name(STAT, game.unwrap(key)), game.unwrap(value)
+        local stat = game.enum_name(STAT, game.unwrap(key) --[[@as integer]])
+        local amount = game.unwrap(value) --[[@as number]]
         if stat and amount ~= 0 then
             stats[stat] = amount
         end
@@ -107,8 +135,10 @@ function game.read_stats(item)
     return stats
 end
 
--- The game's text without its styling. An icon stands for a word, so its name stays, in
--- brackets to keep a run of them apart. Each line is an effect of its own, so the lines stay.
+--- The game's text without its styling. An icon stands for a word, so its name stays, in
+--- brackets to keep a run of them apart. Each line is an effect of its own, so the lines stay.
+---@param text string as the game holds it, with markup
+---@return string
 function game.plain_text(text)
     local bare = text:gsub('<img id="([^"]*)"%s*/>', "[%1]")
         :gsub("<[^>]*>", "")
@@ -117,16 +147,20 @@ function game.plain_text(text)
     return (bare:match("^%s*(.-)%s*$"))
 end
 
--- A passive effect's name and what it does, as { name, description }.
+---@param id string a passive's internal name
+---@return Passive passive its name and what it does
 function game.describe_passive(id)
     local passive = find_passive(id)
-    return {
-        name = passive[LUMINA_NAME]:ToString(),
-        description = game.plain_text(passive[PASSIVE_TEXT]:ToString()),
-    }
+    local name = passive[LUMINA_NAME] --[[@as FText]]
+    local description = passive[PASSIVE_TEXT] --[[@as FText]]
+    return { name = name:ToString(), description = game.plain_text(description:ToString()) }
 end
 
--- One of the game's objects by its path, loading it if nothing else has yet.
+--- One of the game's objects by its path, loading it if nothing else has yet. It is an error
+--- for there to be none.
+--- Unchecked: the path alone says what is there, so the caller states it.
+---@param path string
+---@return UObject
 function game.find_object(path)
     local found = StaticFindObject(path)
     if not found:IsValid() then
@@ -137,65 +171,91 @@ function game.find_object(path)
     return found
 end
 
+--- The points the character has in all for Luminas, spent or not.
+---@param data CharacterData
+---@return integer
 function game.lumina_points(data)
     return data.LuminaMaxPointsFromLevel + data.LuminaMaxPointsFromConsumables
 end
 
--- Where the game keeps what the whole party shares.
+--- Where the game keeps what the whole party shares.
+---@return GameInstance
 local function find_instance()
-    return FindFirstOf("BP_jRPG_GI_Custom_C")
+    return FindFirstOf("BP_jRPG_GI_Custom_C") --[[@as GameInstance]]
 end
 
--- What upgrades weapons, and knows what that takes.
+--- What upgrades weapons, and knows what that takes.
+---@return InventorySystem
 function game.find_upgrade_system()
     return find_instance().InventorySystem
 end
 
--- The names of the mastered Pictos. Mastery is shared by the whole party.
+--- The mastered Pictos, whose effects can be worn as Luminas. Mastery is shared by the whole
+--- party.
+---@return table<string, true> mastered keyed by the passive's internal name
 function game.collect_mastered()
     local mastered = {}
     find_instance().SharedPassiveEffectProgression:ForEach(function(key, value)
-        if game.unwrap(value)[IS_LEARNT] then
-            mastered[game.unwrap(key):ToString()] = true
+        local progress = game.unwrap(value) --[[@as PassiveProgress]]
+        if progress[IS_LEARNT] then
+            local name = game.unwrap(key) --[[@as FName]]
+            mastered[name:ToString()] = true
         end
     end)
     return mastered
 end
 
+--- Every character data object the game has. A character may appear more than once: see
+--- game.list_roster.
+---@return CharacterData[]
 function game.list_characters()
-    return FindAllOf("BP_CharacterData_C") or {}
+    return FindAllOf("BP_CharacterData_C") --[=[@as CharacterData[]?]=] or {}
 end
 
--- The names of those in the party now, in order.
+--- Those in the party now.
+---@return string[] names internal names, in party order
 function game.list_party()
     local party = {}
     find_instance().CurrentParty:ForEach(function(_, element)
-        party[#party + 1] = game.unwrap(element)[PARTY_MEMBER]:ToString()
+        local slot = game.unwrap(element) --[[@as PartySlot]]
+        local name = slot[PARTY_MEMBER] --[[@as FName]]
+        party[#party + 1] = name:ToString()
     end)
     return party
 end
 
--- What is carried by the stack, such as materials: { name, amount } by internal name.
+--- What is carried by the stack, such as materials.
+---@return table<string, Stack> stacks keyed by the thing's internal name
 function game.collect_stacks()
     local stacks = {}
     find_instance().Inventory:ForEach(function(_, element)
-        local stack = game.unwrap(element)
-        local item = stack[STACK_ITEM]
-        stacks[item[ITEM_ID]:ToString()] = {
-            name = item[game.ITEM_NAME]:ToString(),
-            amount = stack[STACK_AMOUNT],
+        local stack = game.unwrap(element) --[[@as InventoryEntry]]
+        local item = stack[STACK_ITEM] --[[@as ItemStaticData]]
+        local id = item[ITEM_ID] --[[@as FName]]
+        local name = item[game.ITEM_NAME] --[[@as FText]]
+        stacks[id:ToString()] = {
+            name = name:ToString(),
+            amount = stack[STACK_AMOUNT] --[[@as integer]],
         }
     end)
     return stacks
 end
 
--- Unspent skill points. The character's own counts of them stay empty, as its skill lists do.
+--- Unspent skill points. The character's own counts of them stay empty, as its skill lists do.
+---@param data CharacterData
+---@return integer
 function game.skill_points(data)
     local system = game.find_skill_system(data)
     return system.SkillPointsFromLeveling + system.SkillPointsFromItems - system.CurrentlyUsedSkillPoints
 end
 
--- Each character the player has, once, as { id, data }.
+--- A character the player has.
+---@class Member
+---@field id string internal name, such as "Lune"
+---@field data CharacterData
+
+--- Each character the player has, once.
+---@return Member[]
 function game.list_roster()
     local members, seen = {}, {}
     for _, data in ipairs(game.list_characters()) do
@@ -208,6 +268,8 @@ function game.list_roster()
     return members
 end
 
+---@param name string internal name, such as "Maelle"
+---@return CharacterData? data nil if the player has no such character
 function game.find_character(name)
     for _, data in ipairs(game.list_characters()) do
         if data.HardcodedNameID:ToString() == name then
@@ -216,11 +278,21 @@ function game.find_character(name)
     end
 end
 
+--- One thing a character has equipped.
+---@class GearPiece
+---@field kind integer E_jRPG_ItemType, such as game.WEAPON or game.PICTO
+---@field index integer which slot of that kind, counted from 0
+---@field id string the item's internal name
+---@field item Item
+
+--- Everything the character has equipped, in no particular order.
+---@param data CharacterData
+---@return GearPiece[]
 function game.list_gear(data)
     local gear = {}
     data.EquipmentInstancePerSlot:ForEach(function(key, value)
-        local slot = game.unwrap(key)
-        local item = game.unwrap(value)
+        local slot = game.unwrap(key) --[[@as EquipmentSlot]]
+        local item = game.unwrap(value) --[[@as Item]]
         gear[#gear + 1] = {
             kind = slot[game.SLOT_TYPE],
             index = slot[game.SLOT_INDEX],
@@ -231,11 +303,14 @@ function game.list_gear(data)
     return gear
 end
 
+--- Every owned weapon and Picto object, copies included.
+---@return Item[]
 local function list_instances()
-    return FindAllOf("BP_ItemInstance_Gear_C") or {}
+    return FindAllOf("BP_ItemInstance_Gear_C") --[=[@as Item[]?]=] or {}
 end
 
--- The owned weapons and Pictos, one of each.
+--- The owned weapons and Pictos, one of each name.
+---@return Item[]
 function game.list_items()
     local items, seen = {}, {}
     for _, item in ipairs(list_instances()) do
@@ -248,15 +323,22 @@ function game.list_items()
     return items
 end
 
+---@param item Item
+---@return boolean
 function game.is_picto(item)
     return item.ItemStaticData[ITEM_TYPE] == game.PICTO
 end
 
+---@param item Item
+---@return boolean
 function game.is_weapon(item)
     return item.ItemStaticData[ITEM_TYPE] == game.WEAPON
 end
 
--- The game would put any weapon in any hand, so the kind is checked here.
+--- The game would put any weapon in any hand, so the kind is checked here.
+---@param data CharacterData
+---@param item Item
+---@return boolean fits false for anything that is not a weapon
 function game.can_wield(data, item)
     local subtype = item.ItemStaticData[ITEM_SUBTYPE]
     local fits = false
@@ -266,7 +348,8 @@ function game.can_wield(data, item)
     return fits and game.is_weapon(item)
 end
 
--- The owned weapon or Picto with this name, if there is one.
+---@param id string a weapon's or Picto's internal name
+---@return Item? item nil if it is not owned
 function game.find_item(id)
     for _, item in ipairs(list_instances()) do
         if item.ItemDefinitionID:ToString() == id then
@@ -275,15 +358,19 @@ function game.find_item(id)
     end
 end
 
--- Skills live on the character's skill system; the lists on the character itself are empty.
+--- Skills live on the character's skill system; the lists on the character itself are empty.
+---@param data CharacterData
+---@return SkillSystem system it is an error for there to be none
 function game.find_skill_system(data)
     local system = data.SkillGraphSystem
     assert(system:IsValid(), "skill system was not found")
     return system
 end
 
--- The names of the Luminas the player has put on the character. `gear` is what game.list_gear
--- gives for them.
+--- The Luminas the player has put on the character.
+---@param data CharacterData
+---@param gear GearPiece[] the character's gear, from game.list_gear
+---@return string[] names
 local function list_chosen_luminas(data, gear)
     local worn = {}
     for _, piece in ipairs(gear) do
@@ -294,7 +381,8 @@ local function list_chosen_luminas(data, gear)
     local chosen, names = {}, {}
     data:GetManuallyEquippedPassiveEffects(chosen)
     for _, element in ipairs(chosen) do
-        local id = game.unwrap(element):ToString()
+        local name = game.unwrap(element) --[[@as FName]]
+        local id = name:ToString()
         -- A Lumina also worn as a Picto is only the Picto.
         if not worn[id] then
             names[#names + 1] = id
@@ -303,11 +391,12 @@ local function list_chosen_luminas(data, gear)
     return names
 end
 
--- The names of the skills in the character's slots, in slot order.
+---@param data CharacterData
+---@return string[] names of the skills in the character's slots, in slot order
 local function list_equipped_skills(data)
     local names = {}
     game.find_skill_system(data).EquippedSkills:ForEach(function(_, element)
-        local skill = game.unwrap(element)
+        local skill = game.unwrap(element) --[[@as Skill]]
         if skill:IsValid() then
             names[#names + 1] = skill.NameID:ToString()
         end
@@ -315,7 +404,9 @@ local function list_equipped_skills(data)
     return names
 end
 
--- What the character has on, as a build file's loadout: Pictos and skills in slot order.
+--- What the character has on now.
+---@param data CharacterData
+---@return Loadout
 function game.read_loadout(data)
     local weapon, worn = nil, {}
     local equipment = game.list_gear(data)
@@ -338,19 +429,24 @@ function game.read_loadout(data)
     return loadout
 end
 
--- Unlocked skills by lower-cased name.
+--- The skills the character has learned.
+---@param system SkillSystem
+---@return table<string, Skill> skills keyed by internal name in lower case
 function game.collect_skills(system)
     local skills = {}
     system.UnlockedSkills:ForEach(function(_, element)
-        local skill = game.unwrap(element)
+        local skill = game.unwrap(element) --[[@as Skill]]
         skills[skill.NameID:ToString():lower()] = skill
     end)
     return skills
 end
 
--- The character page on screen and the character it shows, if one is open.
+--- The character page on screen, if one is open.
+---@return CharacterPage? page
+---@return CharacterData? shown whose page it is
 function game.find_open_page()
-    for _, menu in ipairs(FindAllOf("WBP_GM_CharacterMenuContainer_C") or {}) do
+    local menus = FindAllOf("WBP_GM_CharacterMenuContainer_C") --[=[@as CharacterMenu[]?]=]
+    for _, menu in ipairs(menus or {}) do
         if menu:IsActivated() then
             local page = menu.CurrentActiveWidget
             if not page:IsValid() then
@@ -364,15 +460,19 @@ function game.find_open_page()
     end
 end
 
--- Whether the menus are being steered with keys or a controller rather than the mouse.
+--- Whether the menus are being steered with keys or a controller rather than the mouse.
+---@param widget Widget any widget on screen
+---@return boolean
 function game.is_navigating(widget)
-    local helpers = StaticFindObject("/Script/SandFall.Default__InputBlueprintHelpers")
+    local helpers = StaticFindObject("/Script/SandFall.Default__InputBlueprintHelpers") --[[@as InputHelpers]]
     return helpers:IsInGamepadOrKeyboardNavigationMode(widget)
 end
 
--- The party overview, if it is the screen being looked at.
+--- The party overview, if it is the screen being looked at.
+---@return PartyPage?
 function game.find_party_page()
-    for _, page in ipairs(FindAllOf("WBP_GM_TeamOverview3D_Page_C") or {}) do
+    local pages = FindAllOf("WBP_GM_TeamOverview3D_Page_C") --[=[@as PartyPage[]?]=]
+    for _, page in ipairs(pages or {}) do
         if page:IsActivated() then
             return page
         end
@@ -382,8 +482,10 @@ end
 -- ECommonInputType
 local GAMEPAD = 1
 
+---@return boolean on whether the game's latest input came from a controller
 function game.on_controller()
-    return FindFirstOf("CommonInputSubsystem"):GetCurrentInputType() == GAMEPAD
+    local input = FindFirstOf("CommonInputSubsystem") --[[@as InputSubsystem]]
+    return input:GetCurrentInputType() == GAMEPAD
 end
 
 return game

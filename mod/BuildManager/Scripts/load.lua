@@ -5,12 +5,14 @@
 -- character comes back as nil. Without a weapon, a character keeps the one they hold.
 -- It is data only: nothing in it is ever run.
 
-local json = require("json")
+local json = require("vendor.json")
 
 local LISTS = { "pictos", "luminas", "skills" }
 
 local load_build = { EVERYONE = "Everyone" }
 
+---@param path string
+---@return string text it is an error if the file cannot be opened
 local function read_text(path)
     local file = assert(io.open(path, "r"), "cannot open " .. path)
     local text = file:read("a")
@@ -18,11 +20,51 @@ local function read_text(path)
     return text
 end
 
+--- Unchecked: this is the check.
+---@param value any
+---@param kind type the type it has to be
+---@param label string finishes "the build file needs ..." when it is not
+---@return any value
 local function require_type(value, kind, label)
     assert(type(value) == kind, "the build file needs " .. label)
     return value
 end
 
+--- Unchecked: this is the check.
+---@param value any
+---@param key string which of a loadout's lists it is
+---@return string[] names
+local function require_names(value, key)
+    local list = require_type(value, "table", "a list of " .. key)
+    local count = 0
+    -- Counting every entry finds a key that is no position, and a gap left by a null.
+    for _ in pairs(list) do
+        count = count + 1
+        require_type(list[count], "string", "names in " .. key)
+    end
+    return list
+end
+
+--- The name a build file goes by, even one that is wrong in some other way. It still claims
+--- the name, so that no other build is quietly worn in its place.
+---@param path string
+---@return string? name nil if the file cannot be read, or gives none
+function load_build.name(path)
+    local read, build = pcall(function()
+        return json.decode(read_text(path))
+    end)
+    if read and type(build) == "table" and type(build.name) == "string" then
+        return build.name
+    end
+    return nil
+end
+
+--- Reads a build file. It is an error if the file is not a well-formed build; whether a
+--- character can wear it is validate's question.
+---@param path string
+---@return string? character nil for a build in the Everyone folder
+---@return Loadout loadout
+---@return string name
 function load_build.read(path)
     local build = require_type(json.decode(read_text(path)), "table", "to be an object")
     local name = require_type(build.name, "string", "a name")
@@ -38,7 +80,7 @@ function load_build.read(path)
         require_type(loadout.weapon, "string", "a weapon's name")
     end
     for _, key in ipairs(LISTS) do
-        require_type(loadout[key], "table", "a list of " .. key)
+        require_names(loadout[key], key)
     end
     if not shared then
         local character = build.character
