@@ -12,6 +12,7 @@ _CHANGELOG = "## 1.0.9\n\nFirst.\n"
 def project(tmp_path: Path) -> Path:
     (tmp_path / "docs/nexus").mkdir(parents=True)
     (tmp_path / "docs/nexus/changelog.md").write_text(_CHANGELOG)
+    (tmp_path / "docs/builds.md").write_text("a/v1.0.9/schema/b c/v1.0.9/schema/d")
     (tmp_path / "mod/BuildManager").mkdir(parents=True)
     (tmp_path / "mod/BuildManager/version.txt").write_text("1.0.9\n")
     return tmp_path
@@ -44,3 +45,9 @@ def test_the_script_takes_a_tag_and_says_what_it_started(
     monkeypatch.setattr(bump, "_ROOT", project)
     bump.main([tag])
     assert capsys.readouterr().out == output
+
+
+def test_releasing_the_current_version_moves_the_guides_schemas_along(project: Path) -> None:
+    bump.start_next(project, "1.0.9")
+    guide = (project / "docs/builds.md").read_text()
+    assert guide == "a/v1.0.10/schema/b c/v1.0.10/schema/d"

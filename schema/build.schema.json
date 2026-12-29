@@ -38,7 +38,7 @@
         },
         "pictos": {
           "type": "array",
-          "description": "Pictos worn, by internal name.",
+          "description": "Pictos worn, by internal name, in slot order.",
           "items": {
             "type": "string"
           },
@@ -55,7 +55,7 @@
         },
         "skills": {
           "type": "array",
-          "description": "Skills equipped, by internal name.",
+          "description": "Skills equipped, by internal name, in slot order.",
           "items": {
             "type": "string"
           },

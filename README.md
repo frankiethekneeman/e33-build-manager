@@ -23,6 +23,10 @@ Tested on the Steam version with UE4SS 4.0.0. The Game Pass version is untested.
   is in the party.
 - **Delete:** right-click a build, or highlight it and use the **Delete** prompt. Hold to
   confirm.
+- **Catalog:** on the party screen, hold **Export Catalog** (T, or click the right stick). It
+  writes `catalog.json` to the `BuildManager` folder: every weapon, Picto, Lumina and skill
+  you have, under both the name a build file uses and the name on screen, with levels, stats,
+  what is equipped and what weapon upgrades cost.
 
 **Empty** takes off all Pictos, Luminas and skills, and leaves the weapon.
 
@@ -43,9 +47,13 @@ A build file that can't be worn isn't offered. It's counted under **Failed Loads
 
 ![Maelle's list of builds](docs/screenshots/maelle-builds.png)
 
-**Party Builds**, on the party screen:
+**Export Catalog** and **Party Builds**, on the party screen:
 
-![The party screen with the Party Builds button](docs/screenshots/party-screen.png)
+![The party screen with the Export Catalog prompt and the Party Builds button](docs/screenshots/party-screen.png)
+
+With party builds [turned off](#settings), only **Export Catalog** is added:
+
+![The party screen with only the Export Catalog prompt added](docs/screenshots/party-screen-no-builds.png)
 
 ![The list of party builds](docs/screenshots/party-builds.png)
 
@@ -78,6 +86,20 @@ Tools are pinned in `.tool-versions`: run `asdf install`, then `./check.sh`, whi
 that CI runs. The tests drive the mod's Lua against a stand-in for the game
 (`tests/fake_ue4ss.lua`). Releases are drafted by the Release action; publishing the draft
 sends it to Nexus ([docs/nexus](docs/nexus/README.md)).
+
+To try a branch in the game, run `uv run python tools/install.py "<UE4SS's Mods folder>"`,
+or set `E33_MODS` to that folder. The installed copy takes the branch's name as its version,
+so its log line says which build is running and its `$schema` links lead to that branch, once
+pushed. Restart the game afterwards.
+
+The [schemas](schema) are the mod's public API, so a change to one decides how far the
+version moves:
+
+- **Major:** other people's code would have to change: a key dropped or renamed, a
+  declared order changed, or any other break in what was promised.
+- **Minor:** their code could make use of it, but need not change: a key added, or an order
+  declared for a list that had none.
+- **Patch:** never a change to the format. Rewording a description is the most it can be.
 
 ## Licence
 

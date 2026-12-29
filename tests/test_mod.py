@@ -373,6 +373,10 @@ def test_an_input_change_with_no_list_open_moves_nothing(lua: LuaRuntime, script
     assert lua.eval("focused") is None
 
 
+def _version(scripts: Path) -> str:
+    return (scripts.parent / "version.txt").read_text().strip()
+
+
 def _builds(scripts: Path) -> dict[str, object]:
     folder = scripts.parent / "Builds/Lune"
     return {path.name: json.loads(path.read_text()) for path in folder.iterdir()}
@@ -390,7 +394,8 @@ def _new_build(lua: LuaRuntime, scripts: Path, name: str | None = None, **files:
 def test_a_new_build_holds_what_the_character_has_on(lua: LuaRuntime, scripts: Path) -> None:
     _new_build(lua, scripts)
     assert _builds(scripts)["build-1.json"] == {
-        "$schema": "../../schema/build.schema.json",
+        "$schema": "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager/"
+        f"v{_version(scripts)}/schema/build.schema.json",
         "name": "Build 1",
         "character": "Lune",
         "loadout": {

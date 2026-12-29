@@ -17,13 +17,9 @@ local parties = {}
 
 -- A member for each character the player has.
 local function everyone(build)
-    local members, seen = {}, {}
-    for _, data in ipairs(game.list_characters()) do
-        local character = data.HardcodedNameID:ToString()
-        if not seen[character] then
-            members[#members + 1] = { character = character, build = build }
-            seen[character] = true
-        end
+    local members = {}
+    for position, member in ipairs(game.list_roster()) do
+        members[position] = { character = member.id, build = build }
     end
     return members
 end

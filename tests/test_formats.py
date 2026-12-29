@@ -11,11 +11,12 @@ from lupa.lua54 import LuaRuntime
 _ROOT = Path(__file__).resolve().parents[1]
 _MOD = _ROOT / "mod/BuildManager"
 _GUIDE = _ROOT / "docs/builds.md"
+_PUBLISHED = "https://raw.githubusercontent.com/frankiethekneeman/e33-build-manager"
 _JSON_BLOCK = re.compile(r"^```json\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
 def _schema(kind: str) -> dict[str, object]:
-    text = (_MOD / f"schema/{kind}.schema.json").read_text(encoding="utf-8")
+    text = (_ROOT / f"schema/{kind}.schema.json").read_text(encoding="utf-8")
     schema: dict[str, object] = json.loads(text)
     return schema
 
@@ -29,7 +30,7 @@ def _build(**loadout: object) -> dict[str, object]:
     return {"name": "Boss", "character": "Lune", "loadout": lists | loadout}
 
 
-@pytest.mark.parametrize("kind", ["build", "party"])
+@pytest.mark.parametrize("kind", ["build", "party", "catalog"])
 def test_a_schema_is_itself_well_formed(kind: str) -> None:
     Draft7Validator.check_schema(_schema(kind))
 
@@ -40,7 +41,7 @@ def test_a_schema_is_itself_well_formed(kind: str) -> None:
 def test_a_shipped_file_matches_the_schema_it_points_at(kind: str, file: str) -> None:
     path = _MOD / "Builds" / file
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert (path.parent / document["$schema"]).resolve() == _MOD / f"schema/{kind}.schema.json"
+    assert document["$schema"] == f"{_PUBLISHED}/{{ref}}/schema/{kind}.schema.json"
     assert _accepts(kind, document)
 
 
@@ -123,3 +124,10 @@ def test_the_mod_reads_a_build_shown_in_the_guide(
     lua.execute(f"package.path = [[{_MOD / 'Scripts'}/?.lua;]] .. package.path")
     lua.execute(f"_, _, name = require('load').read([[{path}]])")
     assert lua.eval("name") == example["name"]
+
+
+def test_the_guides_examples_point_at_the_schemas_of_this_version() -> None:
+    version = (_MOD / "version.txt").read_text(encoding="utf-8").strip()
+    assert {example["$schema"] for example in _examples()} == {
+        f"{_PUBLISHED}/v{version}/schema/{kind}.schema.json" for kind in ("build", "party")
+    }

@@ -8,6 +8,8 @@ _ROOT = Path(__file__).resolve().parents[1]
 _VERSION = re.compile(r"\d+\.\d+\.\d+")
 # Only these builds ship; a working copy of the mod may hold others.
 _BUILDS = ("Builds/Everyone/empty.json", "Builds/Party/empty.json")
+# These link into the repository, at whatever ref is being built.
+_LINKING = ("README.txt", *_BUILDS)
 
 
 def read_version(mod: Path) -> str:
@@ -19,22 +21,27 @@ def read_version(mod: Path) -> str:
     return version
 
 
-def build_release(root: Path, destination: Path) -> Path:
-    """Write the zip that Vortex installs, or that unpacks into UE4SS's Mods folder."""
+def build_release(root: Path, destination: Path, label: str | None = None) -> Path:
+    """Write the zip that Vortex installs, or that unpacks into UE4SS's Mods folder.
+
+    A `label` names a development build, and stands for its version.
+    """
     mod = root / "mod/BuildManager"
-    files = ["enabled.txt", "version.txt", *_BUILDS]
+    files = ["enabled.txt"]
     files += sorted(f"Scripts/{script.name}" for script in mod.glob("Scripts/*.lua"))
-    files += sorted(f"schema/{schema.name}" for schema in mod.glob("schema/*.json"))
     # Refuses a version that is not one, though the zip's name leaves it out.
-    version = read_version(mod)
-    # The notes link to the guide as it was at this release.
-    notes = (mod / "README.txt").read_text(encoding="utf-8").replace("{version}", version)
+    version = label or read_version(mod)
+    # Links lead to the repository as it was: at the release's tag, or on the branch.
+    ref = f"v{version}" if _VERSION.fullmatch(version) else version
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / f"{mod.name}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
         for file in files:
             zipped.write(mod / file, f"{mod.name}/{file}")
-        zipped.writestr(f"{mod.name}/README.txt", notes)
+        zipped.writestr(f"{mod.name}/version.txt", f"{version}\n")
+        for file in _LINKING:
+            text = (mod / file).read_text(encoding="utf-8").replace("{ref}", ref)
+            zipped.writestr(f"{mod.name}/{file}", text)
         zipped.write(root / "LICENSE", f"{mod.name}/LICENSE")
     return archive
 

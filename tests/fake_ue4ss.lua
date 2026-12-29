@@ -67,6 +67,36 @@ local TYPE_FIELD = "Item_Type_88_2F24F8FB4235429B4DE1399DBA533C78"
 local SUBTYPE = "Item_Subtype_87_0CE0028F4D632385B61EDABBFBDF5360"
 local ALLOWED = "AllowedEquipmentSubtypes_30_BFAD31F7402E66AC596911BFA36BF9AF"
 
+-- What the game calls things on screen, where that is not their internal name.
+display_names = {}
+levels = {}
+
+local function text(value)
+    return {
+        ToString = function()
+            return value
+        end,
+    }
+end
+
+local DISPLAY_NAME = "Item_DisplayName_89_41C0C54E4A55598869C84CA3B5B5DECA"
+
+-- By weapon: the element's value, and grade values by attribute value.
+elements, scalings = {}, {}
+-- By item: what it gives at its level, by stat value.
+item_stats = {}
+-- By weapon, its own attack, and by character, what their attributes add to it.
+attack, attribute_bonus = {}, { Lune = 30, Sciel = 70 }
+-- By passive: what the game says it does.
+passive_texts = {}
+-- The wheel of Monoco's masks. The game sorts weapon levels into quality tiers, `tiers` being
+-- the last level of each, and gives each passive the tier that unlocks it, as a map or as a
+-- table, either way round.
+wheel = { 1, 1, 2, 5, 3 }
+tiers = { 3, 9, 19, 32 }
+unlocks = { [2] = "_First", [3] = "_Second" }
+unlocks_as = "map"
+
 foreign = { OthersSword = true }
 pictos_by_id = { AutoShell = true, Dodge = true, Fresh = true }
 
@@ -74,8 +104,23 @@ local function item(id)
     local data = {
         [TYPE_FIELD] = pictos_by_id[id] and 2 or 1,
         [SUBTYPE] = foreign[id] and 14 or 0,
+        [DISPLAY_NAME] = text(display_names[id] or id),
     }
-    return { ItemDefinitionID = FName(id), ItemStaticData = data }
+    return {
+        ItemDefinitionID = FName(id),
+        ItemStaticData = data,
+        CurrentLevel = levels[id] or 1,
+        -- What a weapon adds. Its passives are named for the slot they are in.
+        CurrentAttributeScaling = enum_map(scalings[id] or {}),
+        CurrentStats = enum_map(item_stats[id] or {}),
+        WeaponDefinition = {
+            BaseDamageType_31_00CBF5EC48FCC5F58D3E21BCCFF7CEAD = elements[id] or 1,
+            Level1Lumina_37_784B3E9C481C775586D1A89DCF6D6FD4 = FName(id .. "_First"),
+            Level2Lumina_38_82A460E444079A36F26DDCA706CF3CFA = FName(id .. "_Second"),
+            Level3Lumina_39_307DE22A4854A7781B622B91C882BC69 = FName("None"),
+            Level4Lumina_40_0EB7E00747F0CED5D7259C995D5AB4A7 = FName("None"),
+        },
+    }
 end
 
 owned = { "Scythe", "Potierim", "Lunerim", "AutoShell", "Dodge", "OthersSword", "Fresh" }
@@ -100,13 +145,118 @@ end
 local function skill(id, kind)
     return {
         NameID = FName(id),
+        -- Read when asked for, so a test can rename a skill once it is made.
+        Name = {
+            ToString = function()
+                return display_names[id] or id
+            end,
+        },
         id = id,
         SkillType = kind,
+        APCost = 3,
+        Description = text(""),
+        BaseElementalType = 0,
+        TargetingType = 1,
+        SkillComponentList = array(function()
+            return {}
+        end),
+        SkillComponents = array(function()
+            return {}
+        end),
+        SkillDataComponent = {
+            SkillData = {
+                IsValid = function()
+                    return false
+                end,
+            },
+        },
         IsValid = function()
             return true
         end,
     }
 end
+-- What a skill does with its owner's mechanic, as the game's part of that class holds it.
+function mechanic(skill_of, class, fields, place)
+    fields.IsValid = function()
+        return true
+    end
+    fields.GetClass = function()
+        return {
+            GetFName = function()
+                return FName("BP_SkillDataComponent_" .. class .. "_C")
+            end,
+        }
+    end
+    -- Most skills list it in what their native class holds; a few use the two others.
+    if place == "single" then
+        skill_of.SkillDataComponent = { SkillData = fields }
+        return
+    end
+    skill_of[place or "SkillComponentList"] = array(function()
+        return { place and { SkillData = fields } or fields }
+    end)
+end
+
+function enum_array(values)
+    return array(function()
+        return values
+    end)
+end
+
+function enum_map(values)
+    return {
+        ForEach = function(_, visit)
+            for key, value in pairs(values) do
+                visit(wrap(key), wrap(value))
+            end
+        end,
+    }
+end
+
+-- Every character's skill tree, as { id, cost, secret, item } and pairs of linked ids.
+tree_nodes = { { "Immolation", 0 }, { "Wildfire", 2 }, { "Mayhem", 4 } }
+tree_edges = { { "Immolation", "Wildfire" }, { "Wildfire", "Mayhem" } }
+
+local function tree_skill(id)
+    local made = skill(id, 1)
+    made.APCost = #id
+    return made
+end
+
+local skill_graph = {
+    IsValid = function()
+        return true
+    end,
+    Nodes = array(function()
+        local nodes = {}
+        for i, node in ipairs(tree_nodes) do
+            nodes[i] = {
+                SkillUnlock_3_15FA1C06433ACE049603919CDF6155FF = {
+                    Skill_2_9E4FC5804778258FBAA04BBF7F68F799 = tree_skill(node[1]),
+                    UnlockCost_5_E90ABE13467BBA2959E91AB582E679AF = node[2],
+                    IsSecret_11_8074DE284785FEC2841D2EBBB4749CF3 = node.secret == true,
+                    RequiresUnlockItem_18_D9EBC20F41097DD7517E428E4A57655E = {
+                        RowName = FName(node.item or "None"),
+                    },
+                },
+            }
+        end
+        return nodes
+    end),
+    Edges = array(function()
+        local edges = {}
+        for i, edge in ipairs(tree_edges) do
+            edges[i] = {
+                FromNode_6_32316F404B63760858F3DEA3B8F5E4A5 = tree_skill(edge[1]),
+                ToNode_7_EB85CED44A714A612FB2EEBB8DCC8999 = tree_skill(edge[2]),
+            }
+        end
+        return edges
+    end),
+}
+
+function LoadAsset() end
+
 unlocked = { skill("OldSkill", 1), skill("Immolation", 1), skill("IceGust", 1), skill("Tremor", 2) }
 local nothing = {
     IsValid = function()
@@ -169,6 +319,9 @@ local function character(name, worn)
         IsValid = function()
             return true
         end,
+        SkillPointsFromLeveling = 11,
+        SkillPointsFromItems = 2,
+        CurrentlyUsedSkillPoints = 10,
         UnlockedSkills = array(function()
             return unlocked
         end),
@@ -204,7 +357,20 @@ local function character(name, worn)
         SkillGraphSystem = skills,
         LuminaMaxPointsFromLevel = 6,
         LuminaMaxPointsFromConsumables = 4,
+        CurrentLevel = 12,
+        -- As the game answers, each number in its own table under the number's name.
+        GetWeaponInstancePower = function(self, item, total, base, scaling)
+            local own = attack[item.ItemDefinitionID:ToString()] or 0
+            local bonus = attribute_bonus[self.HardcodedNameID:ToString()]
+            total.TotalDamage, base.BaseDamage, scaling.ScalingDamage = own + bonus, own, bonus
+        end,
+        SkillGraph = skill_graph,
+        -- As in the game, the character's own point counts stay empty.
+        SkillPointsFromLeveling = 0,
+        SkillPointsFromItems = 0,
+        CurrentlyUsedSkillPoints = 0,
         CharacterDefinition = {
+            CharacterDisplayName_35_7144B79845CDB4D462F0C786FF9C9111 = text(display_names[name] or name),
             [ALLOWED] = {
                 ForEach = function(_, visit)
                     visit(wrap(0))
@@ -298,7 +464,10 @@ function fake_widget(class)
         return stub()
     end
     widget.AddChild, widget.AddChildToGrid, widget.AddChildToUniformGrid = adopt, adopt, adopt
-    widget.AddChildToOverlay = adopt
+    widget.AddChildToOverlay, widget.AddChildToHorizontalBox = adopt, adopt
+    widget.SetVisibility = function(_, value)
+        widget.visibility = value
+    end
     widget.SetContent = adopt
     widget.IsValid = function()
         return true
@@ -456,6 +625,12 @@ local function event(handlers)
     }
 end
 
+-- The row of the action the export prompt borrows: as shipped, a tap of its keys will do.
+local function input_info()
+    return { bActionRequiresHold = false, HoldTime = 0.75, HoldRollbackTime = 0 }
+end
+sort_row = { KeyboardInputTypeInfo = input_info(), DefaultGamepadInputTypeInfo = input_info() }
+
 -- As the game makes them, borrowed buttons already do something of their own.
 local function borrowed_button()
     local button = fake_widget("WBP_BaseButton_C")
@@ -478,8 +653,15 @@ local function borrowed_button()
     button.IsHovered = function()
         return hovered == button
     end
+    -- The game binds only on a change of action, copying what the row then says.
     button.SetTriggeringInputAction = function(_, action)
-        button.action = action.RowName:ToString()
+        local name = action.RowName:ToString()
+        if name == button.action then
+            return
+        end
+        button.action = name
+        button.keys_held = sort_row.KeyboardInputTypeInfo.bActionRequiresHold
+        button.pad_held = sort_row.DefaultGamepadInputTypeInfo.bActionRequiresHold
     end
     button.SetNavigationRuleExplicit = function(_, direction, target)
         button.rules[direction] = target
@@ -751,7 +933,81 @@ local menu = {
 
 costs = { Dodger = 1, AutoShell = 10, Big = 9 }
 learnt = { Dodger = true, AutoShell = true, Big = true, Fresh = false }
+-- Who is in the party, in order, and what is carried besides gear, as { id, amount }.
+active = { "Sciel", "Lune" }
+carried = {
+    { "UpgradeMaterial_Level2", 7 },
+    { "Consumable_LuminaPoint", 3 },
+    { "UpgradeMaterial_Level1", 20 },
+    { "Gold", 500 },
+}
+
+-- A material an upgrade takes, and how many.
+function upgrade_material(grade, count)
+    return {
+        ItemRow_2_DF0E8C7D4EBE3B8F0568C5945DD8EC54 = { RowName = FName("UpgradeMaterial_Level" .. grade) },
+        ItemQuantity_5_8DE05F14476588F8EE06A2B6EC3B2BC8 = count,
+    }
+end
+
+-- What the upgrade into a level takes: the grade by the level's tier, and a number that
+-- changes from each level to the next.
+local function upgrade_price(reached)
+    local grade = 1
+    while tiers[grade] and reached > tiers[grade] do
+        grade = grade + 1
+    end
+    return upgrade_material(grade, reached % 3 + 1)
+end
+
+local TOP = 33
+-- What the game says the next upgrade takes, where that is not what its table has.
+next_cost = nil
+
+local upgrade_system = {
+    GetItemInstanceUpgradeCost = function(_, item, out)
+        if item.CurrentLevel < TOP then
+            out[1] = wrap(next_cost or upgrade_price(item.CurrentLevel + 1))
+        end
+    end,
+}
+
+-- The game's table of what the upgrade into each level takes.
+local upgrade_table = {
+    IsValid = function()
+        return true
+    end,
+    FindRow = function(_, name)
+        local reached = tonumber(name)
+        if reached <= TOP then
+            return { ItemQuantity_5_9E027B1A4E53590DB7121089D9DC303E = upgrade_price(reached) }
+        end
+    end,
+}
+
 local instance = {
+    InventorySystem = upgrade_system,
+    CurrentParty = array(function()
+        local slots_taken = {}
+        for i, id in ipairs(active) do
+            slots_taken[i] = { CharacterHardcodedName_2_2A63D4C5433428900D69748563F50580 = FName(id) }
+        end
+        return slots_taken
+    end),
+    Inventory = array(function()
+        local stacks = {}
+        for i, stack in ipairs(carried) do
+            local id, amount = table.unpack(stack)
+            stacks[i] = {
+                StacksAmount_2_9F82380C4167D3E4C37234817EF904DC = amount,
+                ItemStaticData_9_59CF465348F5D7696BDFE68CB4071486 = {
+                    Item_HardcodedName_90_C7F763B74AAB28EF890A66854D7D95AA = FName(id),
+                    Item_DisplayName_89_41C0C54E4A55598869C84CA3B5B5DECA = text(display_names[id] or id),
+                },
+            }
+        end
+        return stacks
+    end),
     SharedPassiveEffectProgression = {
         ForEach = function(_, visit)
             for id, mastered in pairs(learnt) do
@@ -799,6 +1055,28 @@ local function toast_card(class)
     end
     return card
 end
+-- A confirmation window that is never shown, lending its hold button: the key and its
+-- ring, then the text, inside the button.
+local function spare_confirmation()
+    local window = fake_widget("WBP_ModalPopup_C")
+    local button = borrowed_button()
+    local binding = fake_widget("WBP_InputActionBinding_C")
+    binding.SetupInputBindingParametersFromExternal = function(_, _, action)
+        binding.action = action.RowName:ToString()
+    end
+    binding.SetRadialProgress = function(_, progress)
+        binding.progress = progress
+    end
+    local text = text_block("WBP_WrappingText_C")
+    text.text = "Confirm"
+    button.parts = { binding, text }
+    button.Background = fake_widget("CommonLazyImage")
+    window.HoldConfirmButton = button
+    window.HoldConfirmActionBinding, window.HoldConfirmTextBlock = binding, text
+    hold_button = button
+    return window
+end
+
 local library = {
     Create = function(_, _, class)
         if class == "WBP_ToastCard_C" then
@@ -811,6 +1089,9 @@ local library = {
             end
             notes[#notes + 1] = note
             return note
+        end
+        if class == "WBP_ModalPopup_C" then
+            return spare_confirmation()
         end
         if class == "WBP_PassiveEffectsSetElement_C" then
             return element()
@@ -828,7 +1109,111 @@ local library = {
 notes = {}
 -- False once the player has moved the mouse.
 navigating = true
+-- The game's enumerations, as the names it shows for their values.
+local function enum(...)
+    local names = { [0] = (...), select(2, ...) }
+    names.IsValid = function()
+        return true
+    end
+    return names
+end
+
+-- stylua: ignore
+enums = {
+    ["/Game/jRPGTemplate/Enumerations/E_jRPG_StatType.E_jRPG_StatType"] =
+        enum("Invalid", "MaxHP", "MaxAP", "PhysicalAttack", "MagicalAttack", "Accuracy",
+            "PhysicalDefense", "MagicalDefense", "Speed", "CriticalRate", "Mastery"),
+    ["/Game/Gameplay/CharacterData/ECharacterAttribute.ECharacterAttribute"] =
+        enum("Vitality", "Strength", "Intelligence", "Agility", "Defense", "Luck"),
+    ["/Game/Gameplay/Pictos/Weapons/EAttributeScalingGrade.EAttributeScalingGrade"] =
+        enum("Invalid", "D", "C", "B", "A", "S"),
+    ["/Game/Gameplay/ElementalTypes/EAttackType.EAttackType"] =
+        enum("Invalid", "Physical", "Fire", "Ice", "Lightning", "Earth", "Dark", "Light", "Void"),
+    ["/Game/jRPGTemplate/Enumerations/E_jRPG_TargetingType.E_jRPG_TargetingType"] =
+        enum("OnlySelf", "SingleEnemyAlive", "SingleAllyAlive", "AllEnemies"),
+    ["/Game/Gameplay/Battle/UniqueMechanics/TransformMasks/E_Transform_Masks_Mechanic.E_Transform_Masks_Mechanic"] =
+        enum("Invalid", "Balanced", "Heavy", "Caster", "Agile", "Almighty"),
+    ["/Game/Gameplay/Battle/StanceMaelle/E_StanceType.E_StanceType"] =
+        enum("Stanceless", "Offensive", "Defensive", "Virtuose"),
+    ["/Game/Gameplay/Battle/Perfection/E_Perfection_Ranks.E_Perfection_Ranks"] =
+        enum("Invalid", "D", "C", "B", "A", "S"),
+    ["/Game/Gameplay/Battle/UniqueMechanics/Foretell/E_UniqueMechanic_Foretell_ChargeType.E_UniqueMechanic_Foretell_ChargeType"] =
+        enum("Invalid", "Sun", "Moon", "Twilight"),
+}
+
+local enum_reader = {
+    GetEnumeratorUserFriendlyName = function(_, names, value)
+        return text(names[value] or "")
+    end,
+}
+
+-- The game's helpers that the mod asks about weapons, and the part that turns the wheel.
+game_objects = {
+    ["/Game/Gameplay/Pictos/FL_ItemUpgradeHelpers.Default__FL_ItemUpgradeHelpers_C"] = {
+        IsValid = function()
+            return true
+        end,
+        GetWeaponQualityForUpgradeLevel = function(_, level, _, out)
+            out.Quality = #tiers + 1
+            for tier = #tiers, 1, -1 do
+                if level <= tiers[tier] then
+                    out.Quality = tier
+                end
+            end
+        end,
+        GetWeaponPassivesByUpgradeLevel = function(_, definition)
+            local first = definition.Level1Lumina_37_784B3E9C481C775586D1A89DCF6D6FD4:ToString()
+            local weapon = first:gsub("_First$", "")
+            local found = {}
+            for level, slot in pairs(unlocks) do
+                found[level] = FName(weapon .. slot)
+            end
+            if unlocks_as == "map" then
+                return enum_map(found)
+            elseif unlocks_as == "table" then
+                return found
+            end
+            local turned = {}
+            for level, name in pairs(found) do
+                turned[name:ToString()] = level
+            end
+            return turned
+        end,
+    },
+    ["/Game/Gameplay/Battle/UniqueMechanics/TransformMasks/BP_UniqueMechanic_TransformMasks_Component" .. ".Default__BP_UniqueMechanic_TransformMasks_Component_C"] = {
+        IsValid = function()
+            return true
+        end,
+        -- Empty in the game's defaults, unlike its twin.
+        BaseMaskList = array(function()
+            return {}
+        end),
+        MaskList = array(function()
+            return wheel
+        end),
+    },
+}
+
 StaticFindObject = function(path)
+    if path:match("Default__FL_ItemUpgradeHelpers") or path:match("Default__BP_UniqueMechanic") then
+        return game_objects[path]
+            or {
+                IsValid = function()
+                    return false
+                end,
+            }
+    end
+    if path == "/Script/Engine.Default__KismetNodeHelperLibrary" then
+        return enum_reader
+    end
+    if path:match("/E[%w_]*%.E[%w_]*$") then
+        return enums[path]
+            or {
+                IsValid = function()
+                    return false
+                end,
+            }
+    end
     if path:match("CTS_B2_C$") then
         return "body style"
     end
@@ -843,6 +1228,16 @@ StaticFindObject = function(path)
     end
     if path:match("Default__FL_UIHelpers_C") then
         return helpers
+    end
+    if path:match("DT_Equipment_ItemQuantityPerWeaponUpgrade$") then
+        return upgrade_table
+    end
+    if path:match("DT_CommonUIActionComposite$") then
+        return {
+            FindRow = function()
+                return sort_row
+            end,
+        }
     end
     if path:match("T_UI_HighRes_RightMouseButton$") then
         return "right mouse"
@@ -876,7 +1271,11 @@ StaticFindObject = function(path)
     end
     return {
         FindRow = function(_, id)
-            return { LuminaCost_15_BC10A93D48987A14F96279AC521E94CF = costs[id] }
+            return {
+                Name_2_10859E81431F2583F434998C9A00D4AC = text(display_names[id] or id),
+                LuminaCost_15_BC10A93D48987A14F96279AC521E94CF = costs[id] or 5,
+                Description_12_EEFC7EED42F5C4FA14BBD7B356617893 = text(passive_texts[id] or ""),
+            }
         end,
     }
 end

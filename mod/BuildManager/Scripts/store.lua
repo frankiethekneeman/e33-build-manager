@@ -5,6 +5,7 @@ local game = require("game")
 local json = require("json")
 local folder = require("folder")
 local offered = require("offered")
+local release = require("release")
 
 -- Windows will not give a file these names.
 local RESERVED = { "^con$", "^prn$", "^aux$", "^nul$", "^com%d$", "^lpt%d$" }
@@ -30,41 +31,6 @@ function store.free_name(character)
     return "Build " .. number
 end
 
-local function read_loadout(data)
-    local weapon, worn, slotted = nil, {}, {}
-    for _, gear in ipairs(game.list_gear(data)) do
-        if gear.kind == game.WEAPON then
-            weapon = gear.id
-        elseif gear.kind == game.PICTO then
-            worn[#worn + 1] = gear
-            slotted[gear.id] = true
-        end
-    end
-    table.sort(worn, function(a, b)
-        return a.index < b.index
-    end)
-    local loadout = { weapon = weapon, pictos = {}, luminas = {}, skills = {} }
-    for position, gear in ipairs(worn) do
-        loadout.pictos[position] = gear.id
-    end
-    local chosen = {}
-    data:GetManuallyEquippedPassiveEffects(chosen)
-    for _, element in ipairs(chosen) do
-        local id = game.unwrap(element):ToString()
-        -- A Lumina also worn as a Picto is only the Picto.
-        if not slotted[id] then
-            loadout.luminas[#loadout.luminas + 1] = id
-        end
-    end
-    game.find_skill_system(data).EquippedSkills:ForEach(function(_, element)
-        local skill = game.unwrap(element)
-        if skill:IsValid() then
-            loadout.skills[#loadout.skills + 1] = skill.NameID:ToString()
-        end
-    end)
-    return loadout
-end
-
 -- Laid out for a person to read and edit. The schema line lets an editor check it.
 local function encode(name, character, loadout)
     local function list(values)
@@ -77,11 +43,11 @@ local function encode(name, character, loadout)
         end
         return "[\n" .. table.concat(lines, ",\n") .. "\n    ]"
     end
-    local layout = '{\n  "$schema": "../../schema/build.schema.json",\n'
-        .. '  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
+    local layout = '{\n  "$schema": %s,\n  "name": %s,\n  "character": %s,\n  "loadout": {\n    "weapon": %s,\n'
         .. '    "pictos": %s,\n    "luminas": %s,\n    "skills": %s\n  }\n}\n'
     return string.format(
         layout,
+        json.encode(release.schema("build")),
         json.encode(name),
         json.encode(character),
         json.encode(loadout.weapon),
@@ -112,7 +78,7 @@ end
 function store.save(character, name)
     assert(not store.taken(character, name), "there is already a build called " .. name)
     local data = assert(game.find_character(character), character .. " was not found")
-    local loadout = read_loadout(data)
+    local loadout = game.read_loadout(data)
     assert(loadout.weapon, character .. " has no weapon to save")
     local stem = folder.ensure(character) .. "/" .. file_stem(name)
     local path, number = stem .. ".json", 1

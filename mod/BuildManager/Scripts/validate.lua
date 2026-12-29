@@ -4,11 +4,6 @@
 
 local game = require("game")
 
-local ITEM_TYPE = "Item_Type_88_2F24F8FB4235429B4DE1399DBA533C78"
-local ITEM_SUBTYPE = "Item_Subtype_87_0CE0028F4D632385B61EDABBFBDF5360"
-local ALLOWED_SUBTYPES = "AllowedEquipmentSubtypes_30_BFAD31F7402E66AC596911BFA36BF9AF"
-local IS_LEARNT = "IsLearnt_9_2561000E49D90653437DE9A45BE2A86D"
-local GRADIENT = 2
 local LIMITS = { pictos = 3, skills = 6 }
 
 local function check_lists(_, loadout, reject)
@@ -26,7 +21,6 @@ local function check_lists(_, loadout, reject)
     end
 end
 
--- The game would put any weapon in any hand, so check the type ourselves.
 local function check_weapon(data, loadout, reject)
     if not loadout.weapon then
         return
@@ -35,12 +29,7 @@ local function check_weapon(data, loadout, reject)
     if not item then
         return reject("weapon %s is not owned", loadout.weapon)
     end
-    local subtype = item.ItemStaticData[ITEM_SUBTYPE]
-    local fits = false
-    data.CharacterDefinition[ALLOWED_SUBTYPES]:ForEach(function(element)
-        fits = fits or game.unwrap(element) == subtype
-    end)
-    if item.ItemStaticData[ITEM_TYPE] ~= game.WEAPON or not fits then
+    if not game.can_wield(data, item) then
         reject("%s is not a weapon this character can use", loadout.weapon)
     end
 end
@@ -52,7 +41,7 @@ local function check_pictos(data, loadout, reject, freed)
         local item = game.find_item(id)
         if not item then
             reject("Picto %s is not owned", id)
-        elseif item.ItemStaticData[ITEM_TYPE] ~= game.PICTO then
+        elseif not game.is_picto(item) then
             reject("%s is not a Picto", id)
         end
         for _, other in ipairs(game.list_characters()) do
@@ -74,21 +63,10 @@ local function check_skills(data, loadout, reject)
         local skill = unlocked[name:lower()]
         if not skill then
             reject("skill %s is not learned", name)
-        elseif skill.SkillType == GRADIENT then
+        elseif skill.SkillType == game.GRADIENT then
             reject("%s is a Gradient Attack and takes no skill slot", name)
         end
     end
-end
-
--- Mastery is shared by the whole party.
-local function collect_mastered()
-    local mastered = {}
-    FindFirstOf("BP_jRPG_GI_Custom_C").SharedPassiveEffectProgression:ForEach(function(key, value)
-        if game.unwrap(value)[IS_LEARNT] then
-            mastered[game.unwrap(key):ToString()] = true
-        end
-    end)
-    return mastered
 end
 
 local function check_luminas(data, loadout, reject)
@@ -96,7 +74,7 @@ local function check_luminas(data, loadout, reject)
     for _, id in ipairs(loadout.pictos) do
         slotted[id] = true
     end
-    local mastered = collect_mastered()
+    local mastered = game.collect_mastered()
     local total = 0
     for _, id in ipairs(loadout.luminas) do
         if slotted[id] then
@@ -108,7 +86,7 @@ local function check_luminas(data, loadout, reject)
             total = total + game.lumina_cost(id)
         end
     end
-    local budget = data.LuminaMaxPointsFromLevel + data.LuminaMaxPointsFromConsumables
+    local budget = game.lumina_points(data)
     if total > budget then
         reject("the Luminas cost %d and there are %d points", total, budget)
     end
