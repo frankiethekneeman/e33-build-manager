@@ -1,3 +1,5 @@
+## 1.1.1
+
 ## 1.1.0
 
 - Hold **Export Catalog** on the party screen to write catalog.json: every weapon,
