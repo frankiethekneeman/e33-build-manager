@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Build Manager build",
+  "description": "One character's weapon, Pictos, Luminas and skills.",
+  "type": "object",
+  "required": [
+    "name",
+    "loadout"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Where editors find this description of the format. The mod ignores it."
+    },
+    "name": {
+      "type": "string",
+      "description": "The name shown in the list.",
+      "minLength": 1
+    },
+    "character": {
+      "type": "string",
+      "description": "Who it is for, as their folder is named. Gustave is Frey. Leave it out in the Everyone folder."
+    },
+    "loadout": {
+      "type": "object",
+      "description": "What the character is to have on.",
+      "required": [
+        "pictos",
+        "luminas",
+        "skills"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "weapon": {
+          "type": "string",
+          "description": "The weapon's internal name. Leave it out to keep the one held."
+        },
+        "pictos": {
+          "type": "array",
+          "description": "Pictos worn, by internal name.",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 3
+        },
+        "luminas": {
+          "type": "array",
+          "description": "Pictos used as Luminas, by internal name. Each must be mastered.",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "skills": {
+          "type": "array",
+          "description": "Skills equipped, by internal name.",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "maxItems": 6
+        }
+      }
+    }
+  }
+}

@@ -14,6 +14,9 @@ done by hand.
 | Changelog | [changelog.md](changelog.md) | CI |
 | Images | [images.md](images.md) | By hand |
 
+`{version}` in `description.md` (and in the zip's `README.txt`) becomes the version released,
+so that links lead to the files as they were then.
+
 ## Releasing
 
 All of this works in a browser.

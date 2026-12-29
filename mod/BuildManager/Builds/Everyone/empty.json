@@ -1,4 +1,5 @@
 {
+  "$schema": "../../schema/build.schema.json",
   "name": "Empty",
   "loadout": {
     "pictos": [],

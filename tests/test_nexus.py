@@ -138,3 +138,10 @@ def test_the_script_holds_a_release_to_having_changes(
     monkeypatch.setattr(nexus, "_ROOT", _project(tmp_path, {"changelog.md": "## 1.0.0\n"}))
     with pytest.raises(ValueError, match="nothing about 1"):
         nexus.main(["--releasing"])
+
+
+def test_a_link_on_the_page_is_given_the_version_released(tmp_path: Path) -> None:
+    project = _project(tmp_path, {"description.md": "<https://example.com/v{version}>\n"})
+    nexus.write_texts(project, tmp_path)
+    page = json.loads((tmp_path / "page.json").read_text())
+    assert page["description"] == "[url=https://example.com/v1.0.0]https://example.com/v1.0.0[/url]"

@@ -9,11 +9,13 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.26.0",
     "lupa>=2.9",
     "mypy",
     "pytest",
     "pytest-cov",
     "ruff",
+    "types-jsonschema>=4.26.0.20261224",
     "types-lupa>=2.9.0.20261220",
 ]
 

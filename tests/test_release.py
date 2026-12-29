@@ -19,7 +19,8 @@ def test_the_release_holds_the_code_builds_notes_and_licence(tmp_path: Path) -> 
     scripts = {f"Scripts/{script.name}" for script in _MOD.glob("Scripts/*.lua")}
     others = {"enabled.txt", "version.txt", "README.txt", "LICENSE"}
     builds = {"Builds/Everyone/empty.json", "Builds/Party/empty.json"}
-    expected = {f"BuildManager/{name}" for name in scripts | others | builds}
+    schemas = {"schema/build.schema.json", "schema/party.schema.json"}
+    expected = {f"BuildManager/{name}" for name in scripts | others | builds | schemas}
     assert _names(release.build_release(_ROOT, tmp_path)) == expected
 
 
@@ -27,6 +28,12 @@ def test_the_release_says_who_owns_it_and_under_what_licence(tmp_path: Path) -> 
     with zipfile.ZipFile(release.build_release(_ROOT, tmp_path)) as zipped:
         readme = zipped.read("BuildManager/README.txt").decode()
     assert "Copyright (C) 2026 frankiethekneeman. GPL-3.0-or-later" in readme
+
+
+def test_the_release_links_to_the_guide_as_of_its_version(tmp_path: Path) -> None:
+    with zipfile.ZipFile(release.build_release(_ROOT, tmp_path)) as zipped:
+        readme = zipped.read("BuildManager/README.txt").decode()
+    assert f"/blob/v{release.read_version(_MOD)}/docs/builds.md" in readme
 
 
 def test_the_release_is_named_for_the_mod_alone(tmp_path: Path) -> None:

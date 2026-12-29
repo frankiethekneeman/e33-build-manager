@@ -390,6 +390,7 @@ def _new_build(lua: LuaRuntime, scripts: Path, name: str | None = None, **files:
 def test_a_new_build_holds_what_the_character_has_on(lua: LuaRuntime, scripts: Path) -> None:
     _new_build(lua, scripts)
     assert _builds(scripts)["build-1.json"] == {
+        "$schema": "../../schema/build.schema.json",
         "name": "Build 1",
         "character": "Lune",
         "loadout": {
