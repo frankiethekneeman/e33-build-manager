@@ -1,3 +1,5 @@
+## 1.2.1
+
 ## 1.2.0
 
 - **New Party Build** on the party screen saves what every character has on: a build of that
