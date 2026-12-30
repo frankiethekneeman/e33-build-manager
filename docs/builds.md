@@ -1,7 +1,8 @@
 # Writing and sharing builds
 
 A build is a small JSON file in `ue4ss/Mods/BuildManager/Builds`. You never need to write
-one by hand: **New Build** saves what a character has on. This page is for editing,
+one by hand: **New Build** saves what a character has on, and **New Party Build** what every
+character has on. This page is for editing,
 sharing and fixing them.
 
 | Folder | Holds | Offered to |
@@ -136,6 +137,13 @@ Or one build name for every character you have:
 
 Characters it does not name are left alone, and who is in the party does not change. It is
 all or nothing: if any one build cannot be worn, nobody is dressed.
+
+**New Party Build**, on the party screen, writes a build for every character you have and a
+party build that names them. The name must be free: no character, shared or party build may
+have it already.
+
+Deleting a party build in the game also deletes each character's own build of exactly its
+name, whether or not **New Party Build** made it. Builds in `Everyone` are left alone.
 
 ## Checking a file as you write it
 

@@ -19,10 +19,10 @@ Tested on the Steam version with UE4SS 4.0.0. The Game Pass version is untested.
 
 - **One character:** open their overview and press **Builds**. Pick a build to wear it, or
   **New Build** to save what they have on.
-- **The whole party:** on the party screen, press **Party Builds**, at the bottom left. This does not change who
-  is in the party.
+- **The whole party:** on the party screen, press **Party Builds**, at the bottom left. Pick one to wear it,
+  or **New Party Build** to save what every character you have has on. This does not change who is in the party.
 - **Delete:** right-click a build, or highlight it and use the **Delete** prompt. Hold to
-  confirm.
+  confirm. Deleting a party build also deletes each character's own build of exactly that name.
 - **Catalog:** on the party screen, hold **Export Catalog** (T, or click the right stick). It
   writes `catalog.json` to the `BuildManager` folder: every weapon, Picto, Lumina and skill
   you have, under both the name a build file uses and the name on screen, with levels, stats,

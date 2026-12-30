@@ -462,6 +462,14 @@ function widgets.fill_name_window(window, data, name)
     widgets.set_name(window, name)
 end
 
+--- Leaves out what the window shows of one character, for naming a party build.
+---@param window CreateModal from widgets.name_window
+function widgets.hide_luminas(window)
+    for _, part in ipairs({ window.LuminaScrollBox, window.LuminaPointCounter, window.ScrollHint }) do
+        part:SetVisibility(COLLAPSED)
+    end
+end
+
 --- The game's own confirmation, made by the call it uses itself. Its buttons are left to do
 --- what they do; its answer is read from it.
 ---@param owner Widget
@@ -563,7 +571,8 @@ end
 function widgets.toast(owner, text)
     local card = create(TOAST, "WBP_ToastCard", owner) --[[@as ToastCard]]
     card.Duration = TOAST_SECONDS
-    card:AddToViewport(100)
+    -- Above our windows, so a refusal can be read over the one it comes from.
+    card:AddToViewport(1100)
     card:Init(FText(text), NEUTRAL)
     -- Position goes first: setting it moves the anchors.
     card:SetPositionInViewport({ X = 0, Y = 20 }, false)
