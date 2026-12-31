@@ -661,6 +661,23 @@ end
 sort_row = { KeyboardInputTypeInfo = input_info(), DefaultGamepadInputTypeInfo = input_info() }
 
 -- As the game makes them, borrowed buttons already do something of their own.
+-- As in the game, a button that is not yet on screen has no background to reach.
+local function background_of(button)
+    local background = fake_widget("CommonLazyImage")
+    background.IsValid = function()
+        local found = false
+        on_screen(function(widget)
+            found = found or widget == button
+        end)
+        return found
+    end
+    background.SetVisibility = function(_, visibility)
+        assert(background.IsValid(), "Tried calling a member function but the UObject instance is nullptr")
+        background.visibility = visibility
+    end
+    return background
+end
+
 local function borrowed_button()
     local button = fake_widget("WBP_BaseButton_C")
     button.OnButtonBaseClicked = event({
@@ -668,6 +685,7 @@ local function borrowed_button()
             create_sets_opened = create_sets_opened + 1
         end,
     })
+    button.Background = background_of(button)
     button.rules = {}
     button.focusable = true
     button.SetIsFocusable = function(_, focusable)
@@ -847,7 +865,7 @@ local function name_window()
         end
         window[part] = lumina
     end
-    window.parts = { field, window.ConfirmTextBlock }
+    window.parts = { field, window.ConfirmTextBlock, window.ConfirmButton, window.CancelButton }
     return window
 end
 
@@ -1126,7 +1144,6 @@ local function spare_confirmation()
     local text = text_block("WBP_WrappingText_C")
     text.text = "Confirm"
     button.parts = { binding, text }
-    button.Background = fake_widget("CommonLazyImage")
     window.HoldConfirmButton = button
     window.HoldConfirmActionBinding, window.HoldConfirmTextBlock = binding, text
     hold_button = button

@@ -624,6 +624,33 @@ def test_the_buttons_of_the_name_window_take_no_focus(
     assert empty.eval(f"open_window.{button}.focusable") is False
 
 
+@pytest.mark.parametrize(
+    "button",
+    ["top_window().BackButton", SAVE],
+    ids=["Back", "Save"],
+)
+def test_the_buttons_at_the_foot_of_a_party_builds_window_have_no_banner(
+    empty: LuaRuntime, mod: Path, button: str
+) -> None:
+    _compose(empty, mod)
+    assert empty.eval(f"{button}.Background.visibility") == 1
+
+
+@pytest.mark.parametrize("button", ["ConfirmButton", "CancelButton"])
+def test_the_buttons_of_the_name_window_have_no_banner(
+    empty: LuaRuntime, mod: Path, button: str
+) -> None:
+    _compose(empty, mod)
+    empty.execute('click("Save")')
+    assert empty.eval(f"open_window.{button}.Background.visibility") == 1
+
+
+def test_the_edit_button_has_no_banner(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    _open(lua, mod)
+    assert lua.eval("top_window().BackButton.parent.children[3].Background.visibility") == 1
+
+
 def test_focus_holds_on_the_last_character_going_down(empty: LuaRuntime, mod: Path) -> None:
     _compose(empty, mod)
     last = 'banner("Lune: Current")'

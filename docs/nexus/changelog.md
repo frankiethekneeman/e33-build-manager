@@ -1,5 +1,7 @@
 ## 2.0.0
 
+- The buttons along the foot of the mod's windows now look like key prompts, with no button
+  drawn behind them.
 - **New Party Build** now lets you choose for each character: what they have on, one of their
   saved builds, or leaving them out. It says why if the choices cannot be worn together.
 - Party builds can be edited: who is in one, and which saved build each wears. **Edit** takes

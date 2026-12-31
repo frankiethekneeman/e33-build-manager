@@ -570,6 +570,16 @@ def test_the_delete_prompt_shows_the_games_delete_key(lua: LuaRuntime, scripts: 
     assert lua.eval("prompt_key") == "CommonUI_Navigation_Modal_Delete"
 
 
+def test_the_delete_button_has_no_banner(lua: LuaRuntime, scripts: Path) -> None:
+    _open(lua, scripts, a="Lunerim")
+    assert lua.eval("top_window().BackButton.parent.children[3].Background.visibility") == 1
+
+
+def test_every_prompt_finds_the_background_it_hides(lua: LuaRuntime, scripts: Path) -> None:
+    _open(lua, scripts, a="Lunerim")
+    assert "found no background" not in str(lua.eval('table.concat(lines, "\\n")'))
+
+
 def test_there_is_nothing_to_delete_without_builds(lua: LuaRuntime, scripts: Path) -> None:
     _open(lua, scripts)
     with pytest.raises(LuaError, match="no button says Delete"):
