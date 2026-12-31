@@ -1,4 +1,4 @@
-## 1.3.0
+## 2.0.0
 
 - **New Party Build** now lets you choose for each character: what they have on, one of their
   saved builds, or leaving them out. It says why if the choices cannot be worn together.
