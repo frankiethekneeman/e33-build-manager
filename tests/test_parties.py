@@ -742,3 +742,110 @@ def test_deleting_a_party_build_leaves_a_build_of_its_name_that_it_does_not_use(
     _open(lua, mod)
     lua.execute('hovered = banner("Boss"); click("Edit"); click("Delete"); click("Hold"); frames()')
     assert _written(mod) == ["Sciel/a.json"]
+
+
+def _failed(lua: LuaRuntime, mod: Path, content: object = None) -> None:
+    """Open the party Failed Loads: by default a party build wanting a build Lune lacks."""
+    _own(mod, "Lune", "Mine", "a")
+    _own(mod, "Sciel", "Boss", "a")
+    _party(mod, content or {"name": "Big fight", "builds": {"Lune": "Gone", "Sciel": "Boss"}})
+    _open(lua, mod)
+    lua.execute('click("Failed Loads (1)"); frames()')
+
+
+def _edit_failed(lua: LuaRuntime, mod: Path) -> None:
+    _failed(lua, mod)
+    lua.execute('hovered = banner("boss.json"); click("Edit")')
+
+
+def _title(lua: LuaRuntime) -> str:
+    return str(lua.eval("popup_text()")).split("\n", maxsplit=1)[0]
+
+
+def test_editing_a_failed_party_build_shows_what_its_file_asks_for(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _edit_failed(empty, mod)
+    shown = str(empty.eval("popup_text()"))
+    assert shown.startswith("Edit Big fight\n")
+    assert "Lune: Gone" in shown
+    assert "Sciel: Boss" in shown
+
+
+def test_a_right_click_on_a_failed_party_build_edits_it(empty: LuaRuntime, mod: Path) -> None:
+    _failed(empty, mod)
+    empty.execute('hovered = banner("boss.json"); binds.RIGHT_MOUSE_BUTTON()')
+    assert _title(empty) == "Edit Big fight"
+
+
+def test_edit_with_no_failed_party_build_highlighted_asks_which(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _failed(empty, mod)
+    empty.execute('focused = nil; hovered = nil; click("Edit")')
+    assert _title(empty) == "Edit which party build?"
+
+
+def test_the_failed_party_build_picked_after_edit_is_the_one_edited(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _failed(empty, mod)
+    empty.execute('focused = nil; hovered = nil; click("Edit"); click("boss.json")')
+    assert _title(empty) == "Edit Big fight"
+
+
+def test_pressing_a_failed_party_build_does_nothing(empty: LuaRuntime, mod: Path) -> None:
+    _failed(empty, mod)
+    empty.execute('click("boss.json"); frames()')
+    assert _title(empty) == "Party Failed Loads"
+
+
+def test_a_party_file_that_cannot_be_read_is_not_offered_for_editing(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _failed(empty, mod, "junk")
+    assert "Edit" not in str(empty.eval("popup_text()")).split("\n")
+
+
+def test_fixing_a_failed_party_build_lists_it(empty: LuaRuntime, mod: Path) -> None:
+    _edit_failed(empty, mod)
+    _pick(empty, "Lune", "Mine", was="Gone")
+    empty.execute('click("Save"); frames()')
+    assert str(empty.eval("popup_text()")).startswith("Party Builds\n1\n1\nBig fight\n")
+
+
+def test_saving_a_failed_party_build_as_it_is_says_why_not(empty: LuaRuntime, mod: Path) -> None:
+    _edit_failed(empty, mod)
+    empty.execute('click("Save")')
+    assert empty.eval("toasts[#toasts]") == "Lune has no build called Gone"
+
+
+@pytest.mark.parametrize(
+    "leave", ['click("Back")', "game_back()"], ids=["its button", "the game's Back"]
+)
+def test_leaving_the_edit_of_a_failed_party_build_returns_to_failed_loads(
+    empty: LuaRuntime, mod: Path, leave: str
+) -> None:
+    _edit_failed(empty, mod)
+    empty.execute(f"{leave}; frames()")
+    assert _title(empty) == "Party Failed Loads"
+
+
+def test_a_cancelled_delete_keeps_the_way_back_to_failed_loads(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _edit_failed(empty, mod)
+    empty.execute('click("Delete"); click("Cancel"); frames(); click("Back"); frames()')
+    assert _title(empty) == "Party Failed Loads"
+
+
+def test_a_failed_party_build_can_be_deleted(empty: LuaRuntime, mod: Path) -> None:
+    _edit_failed(empty, mod)
+    empty.execute('click("Delete"); click("Hold"); frames()')
+    assert _written(mod) == ["Lune/a.json", "Sciel/a.json"]
+
+
+def test_failed_loads_shows_the_key_that_edits(empty: LuaRuntime, mod: Path) -> None:
+    _failed(empty, mod)
+    empty.execute("navigating = true; binds.DOWN_ARROW(); frames()")
+    assert empty.eval("shows(delete_prompt)") == "E"

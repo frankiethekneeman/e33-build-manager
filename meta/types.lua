@@ -14,6 +14,8 @@
 ---@class Failure
 ---@field file string the file's name, without its folder
 ---@field problems string[] each a line to show the player
+---@field party Party? the party build, if its file can still be read, so that it can be
+--- edited
 
 --- A pile of one thing in the inventory.
 ---@class Stack

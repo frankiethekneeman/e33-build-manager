@@ -852,3 +852,9 @@ def test_loading_logs_the_version_in_version_txt(lua: LuaRuntime, scripts: Path)
 def test_the_mod_loads_without_its_version_file(lua: LuaRuntime, scripts: Path) -> None:
     (scripts.parent / "version.txt").unlink()
     assert "[BuildManager] (version unknown) loaded\n" in _log_on_load(lua, scripts)
+
+
+def test_a_characters_failed_loads_offers_no_edit(lua: LuaRuntime, scripts: Path) -> None:
+    _open(lua, scripts, bad="Nothing")
+    lua.execute('click("Failed Loads (1)"); frames()')
+    assert "Edit" not in _popup(lua).split("\n")

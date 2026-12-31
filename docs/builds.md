@@ -161,7 +161,8 @@ checked in the game.
 ## Failed Loads
 
 A build that cannot be worn in full is not offered. **Failed Loads** names the file and
-every reason.
+every reason. A party build there can still be opened with **Edit**, to change what it asks
+for or delete it, as long as its file is well formed.
 
 ### What you have
 
