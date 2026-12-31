@@ -6,6 +6,7 @@
 ---@field SetVisibility fun(self: Widget, visibility: integer)
 ---@field GetParent fun(self: Widget): PanelWidget
 ---@field RemoveFromParent fun(self: Widget)
+---@field SetRenderTranslation fun(self: Widget, translation: { X: number, Y: number })
 ---@field SetFocus fun(self: Widget)
 ---@field HasKeyboardFocus fun(self: Widget): boolean
 ---@field IsHovered fun(self: Widget): boolean

@@ -16,7 +16,8 @@ local parties = { FOLDER = "Party" }
 --- One character's part in a party build.
 ---@class PartyMember
 ---@field character string internal name
----@field build string the name of the build they are to wear
+---@field build string? the name of the build they are to wear; nil, while a party build is
+--- being made, for what they have on
 ---@field loadout Loadout? that build's, once it has been found
 
 ---@param build string a build's name
@@ -88,16 +89,26 @@ local function find_build(character, name)
     return found[1]
 end
 
---- Fills in each member's loadout and returns every reason the party cannot be dressed.
+---@param member PartyMember
+---@return Loadout loadout what they are to wear; it is an error if there is none to be had
+local function loadout_of(member)
+    if member.build then
+        return find_build(member.character, member.build)
+    end
+    return assert(member.loadout, member.character .. " has nothing to wear")
+end
+
+--- Every reason the party cannot be dressed. Fills in the loadout of each member who names a
+--- build; one who does not must come with theirs.
 ---@param members PartyMember[]
 ---@return string[] problems empty if it can
-local function find_problems(members)
+function parties.problems(members)
     local problems, dressed, claimed = {}, {}, {}
     for _, member in ipairs(members) do
         dressed[member.character] = true
     end
     for _, member in ipairs(members) do
-        local found, loadout = pcall(find_build, member.character, member.build)
+        local found, loadout = pcall(loadout_of, member)
         if not found then
             problems[#problems + 1] = game.reason(loadout)
         else
@@ -123,7 +134,7 @@ end
 ---@return PartyMember[]|Failure members_or_failure its members, or else what was wrong
 local function read_valid(path)
     local loaded, name, members = pcall(read, path)
-    local problems = loaded and find_problems(members) or { game.reason(name) }
+    local problems = loaded and parties.problems(members) or { game.reason(name) }
     if #problems == 0 then
         return name, members
     end
@@ -160,6 +171,15 @@ function parties.taken(name)
         end
     end
     return false
+end
+
+--- Who a party file names, and the build each is to wear. It is an error if it is not well
+--- formed.
+---@param path string a party file
+---@return PartyMember[] members
+function parties.members(path)
+    local _, members = read(path)
+    return members
 end
 
 ---@param character string internal name

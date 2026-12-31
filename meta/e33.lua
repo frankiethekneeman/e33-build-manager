@@ -269,6 +269,8 @@
 ---@field PassiveEffectsSetCount TextBlock
 ---@field PassiveEffectsSetMaxCount TextBlock
 ---@field PassiveEffectsSetsTileView Widget
+---@field SelectActionBinding Widget the hint at the foot's right, of what picks a set
+---@field ModalSizeBox Widget the panel, without its dimming
 
 --- The window that names a new Lumina set.
 ---@class CreateModal: ActivatableWidget

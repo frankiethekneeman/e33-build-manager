@@ -308,9 +308,9 @@ _LEFT, _RIGHT, _UP, _DOWN = 0, 1, 2, 3
         ([_LEFT, _UP], "a"),
         ([_RIGHT, _RIGHT], "b"),
         ([_RIGHT, _DOWN], "New Build"),
-        ([_DOWN, _DOWN], "Back"),
-        ([_RIGHT, _DOWN, _DOWN], "Back"),
-        ([_DOWN, _DOWN, _UP], "New Build"),
+        ([_DOWN, _DOWN], "c"),
+        ([_RIGHT, _DOWN, _DOWN], "New Build"),
+        ([_DOWN, _DOWN, _UP], "a"),
     ],
 )
 def test_the_directions_move_between_banners(
@@ -319,8 +319,8 @@ def test_the_directions_move_between_banners(
     _open(lua, scripts, a="Lunerim", b="Lunerim", c="Lunerim")
     steps = "; ".join(f"focused = focused.rules[{move}]" for move in moves)
     lua.execute(steps)
-    # The four banners' buttons are made first, then the window's Back.
-    number = ["a", "b", "c", "New Build", "Back"].index(expected) + 1
+    # The four banners' buttons are made first.
+    number = ["a", "b", "c", "New Build"].index(expected) + 1
     assert lua.eval(f"focused == buttons[{number}]")
 
 
@@ -759,7 +759,7 @@ def test_the_directions_move_down_the_failed_loads(lua: LuaRuntime, scripts: Pat
     lua.execute('click("Failed Loads (2)"); frames()')
     lua.execute(f"first = focused; focused = focused.rules[{_DOWN}]")
     lua.execute(f"second = focused; focused = focused.rules[{_DOWN}]")
-    assert lua.eval("first ~= second and focused == open_window.BackButton")
+    assert lua.eval("first ~= second and focused == second")
 
 
 def test_the_reasons_are_in_body_text(lua: LuaRuntime, scripts: Path) -> None:

@@ -10,11 +10,12 @@ local builds = {}
 --- Reads a build file and checks that the character can use it.
 ---@param character string internal name
 ---@param path string the build file's full path
+---@param freed table<string, true>? characters whose Pictos will come off first
 ---@return Loadout? loadout nil if the build cannot be used
 ---@return string|Failure name_or_failure the build's name, or else what was wrong
-local function read_valid(character, path)
+local function read_valid(character, path, freed)
     local loaded, owner, loadout, name = pcall(load_build.read, path)
-    local problems = loaded and validate(character, loadout) or { game.reason(owner) }
+    local problems = loaded and validate(character, loadout, freed) or { game.reason(owner) }
     if #problems == 0 then
         return loadout, name
     end
@@ -22,12 +23,14 @@ local function read_valid(character, path)
 end
 
 ---@param character string internal name
+---@param freed table<string, true>? characters whose Pictos will come off first, as in a
+--- party build, so that theirs do not rule a build out
 ---@return Build[] usable
 ---@return Failure[] failures the files that are not offered
-function builds.list(character)
+function builds.list(character, freed)
     local usable, failures = {}, {}
     for _, found in ipairs(offered(character)) do
-        local loadout, name = read_valid(character, found.path)
+        local loadout, name = read_valid(character, found.path, freed)
         if loadout then
             local cost = 0
             for _, id in ipairs(loadout.luminas) do

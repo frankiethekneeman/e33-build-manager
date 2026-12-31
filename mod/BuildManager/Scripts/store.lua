@@ -1,5 +1,6 @@
 -- Saving what characters have on as build files, deleting them, and refusing names that
--- are in use. Nothing here ever writes over a file.
+-- are in use. No build file is ever written over; only editing a party build rewrites its
+-- own file.
 
 local game = require("game")
 local json = require("vendor.json")
@@ -30,18 +31,20 @@ function store.refusal(character, name)
     return nil
 end
 
---- A party build saves a build for every character, so the name has to be free for all.
+--- A party build saves a build of its name for each member who is to keep what they have
+--- on, so the name has to be free for them. Anyone else may already have a build of it.
 ---@param name string
----@return string? reason why no party build can be saved under this name; nil if one can
-function store.party_refusal(name)
+---@param members PartyMember[] who is to be in it, and the saved build each is to wear, if any
+---@return string? reason why no such party build can be saved under this name; nil if one can
+function store.party_refusal(name, members)
     if name == "" then
         return "A party build needs a name"
     end
     if parties.taken(name) then
         return string.format('There is already a party build called "%s"', name)
     end
-    for _, member in ipairs(game.list_roster()) do
-        local reason = store.refusal(member.id, name)
+    for _, member in ipairs(members) do
+        local reason = not member.build and store.refusal(member.character, name)
         if reason then
             return reason
         end
@@ -70,9 +73,12 @@ function store.free_name(character)
 end
 
 --- A name to suggest for a new party build.
+---@param members PartyMember[] as for store.party_refusal
 ---@return string name
-function store.free_party_name()
-    return first_free("Party ", store.party_refusal)
+function store.free_party_name(members)
+    return first_free("Party ", function(name)
+        return store.party_refusal(name, members)
+    end)
 end
 
 ---@param values string[]
@@ -131,6 +137,14 @@ local function exists(path)
     return file ~= nil
 end
 
+---@param path string
+---@param text string what the file is to hold, in place of anything it did
+local function write(path, text)
+    local file = assert(io.open(path, "w"), "cannot write " .. path)
+    assert(file:write(text))
+    assert(file:close())
+end
+
 --- Writes a file in a folder of Builds, named after the build but never over another.
 ---@param place string the folder
 ---@param name string the build's name
@@ -142,9 +156,7 @@ local function write_new(place, name, text)
         number = number + 1
         path = stem .. "-" .. number .. ".json"
     end
-    local file = assert(io.open(path, "w"), "cannot write " .. path)
-    assert(file:write(text))
-    assert(file:close())
+    write(path, text)
 end
 
 ---@param character string internal name
@@ -184,30 +196,89 @@ function store.save(character, name)
     write_build(character, name, read_worn(character))
 end
 
---- Saves a build of this name for every character, and a party build that wears them.
---- Nothing is written unless everyone can be saved.
----@param name string
-function store.save_party(name)
-    local refusal = store.party_refusal(name)
-    assert(not refusal, refusal)
-    local worn = {}
-    for position, member in ipairs(game.list_roster()) do
-        worn[position] = { character = member.id, loadout = read_worn(member.id) }
+--- Why these characters cannot make up a party build, whatever it is called.
+---@param members PartyMember[] who is in it, and the saved build each is to wear, if any
+---@return string? reason nil if they can
+function store.party_problem(members)
+    if #members == 0 then
+        return "A party build needs someone in it"
     end
+    local checked = {}
+    for position, member in ipairs(members) do
+        local worn, loadout = true, nil
+        if not member.build then
+            worn, loadout = pcall(read_worn, member.character)
+            if not worn then
+                return game.reason(loadout)
+            end
+        end
+        checked[position] = { character = member.character, build = member.build, loadout = loadout }
+    end
+    return parties.problems(checked)[1]
+end
+
+--- A party file, laid out like a build file.
+---@param name string
+---@param members PartyMember[]
+---@return string json
+local function encode_party(name, members)
     local lines = {}
-    for position, member in ipairs(worn) do
-        write_build(member.character, name, member.loadout)
-        lines[position] = "    " .. json.encode(member.character) .. ": " .. json.encode(name)
+    for position, member in ipairs(members) do
+        lines[position] = "    " .. json.encode(member.character) .. ": " .. json.encode(member.build or name)
     end
     local layout = '{\n  "$schema": %s,\n  "name": %s,\n  "builds": {\n%s\n  }\n}\n'
-    local text = string.format(
+    return string.format(
         layout,
         json.encode(release.schema("party")),
         json.encode(name),
         table.concat(lines, ",\n")
     )
-    write_new(parties.FOLDER, name, text)
+end
+
+--- Saves a party build. A member who names no build has what they have on saved as one of
+--- the party build's name. Nothing is written unless all of it can be.
+---@param name string
+---@param members PartyMember[] who is in it, and the saved build each is to wear, if any
+function store.save_party(name, members)
+    local refusal = store.party_refusal(name, members) or store.party_problem(members)
+    assert(not refusal, refusal)
+    local worn = {}
+    for _, member in ipairs(members) do
+        if not member.build then
+            worn[member.character] = read_worn(member.character)
+        end
+    end
+    for _, member in ipairs(members) do
+        if not member.build then
+            write_build(member.character, name, worn[member.character])
+        end
+    end
+    write_new(parties.FOLDER, name, encode_party(name, members))
     game.log(string.format("saved party build %q", name))
+end
+
+--- Changes who a party build holds and which of their builds they wear. It makes no builds.
+--- A file nothing would change is left as it is.
+---@param party Party
+---@param members PartyMember[] each with the name of the build they are to wear
+function store.update_party(party, members)
+    local problem = store.party_problem(members)
+    assert(not problem, problem)
+    local held, kept = {}, 0
+    for _, member in ipairs(parties.members(party.path)) do
+        held[member.character] = member.build
+        kept = kept + 1
+    end
+    local same = kept == #members
+    for _, member in ipairs(members) do
+        assert(member.build, member.character .. " has no build named")
+        same = same and held[member.character] == member.build
+    end
+    if same then
+        return
+    end
+    write(party.path, encode_party(party.name, members))
+    game.log(string.format("changed party build %q", party.name))
 end
 
 ---@param path string a build file's full path
@@ -221,15 +292,20 @@ end
 ---@field character string internal name
 ---@field path string
 
---- What deleting a party build takes with it: each character's own builds of exactly its
---- name. A shared build is no one character's, so it stays.
----@param name string a party build's
+--- What deleting a party build takes with it: for each member who wears a build of exactly
+--- its name, their own build of that name. A shared build is no one character's, so it
+--- stays, as does any build the party build does not use.
+---@param party Party
 ---@return OwnBuild[] builds each character's together
-function store.party_builds(name)
+function store.party_builds(party)
+    local uses = {}
+    for _, member in ipairs(parties.members(party.path)) do
+        uses[member.character] = member.build == party.name
+    end
     local found = {}
     for _, member in ipairs(game.list_roster()) do
-        for _, build in ipairs(offered(member.id)) do
-            if build.name == name and not build.shared then
+        for _, build in ipairs(uses[member.id] and offered(member.id) or {}) do
+            if build.name == party.name and not build.shared then
                 found[#found + 1] = { character = member.id, path = build.path }
             end
         end
@@ -241,7 +317,7 @@ end
 --- failure leaves it to be deleted again.
 ---@param party Party
 function store.delete_party(party)
-    for _, build in ipairs(store.party_builds(party.name)) do
+    for _, build in ipairs(store.party_builds(party)) do
         store.delete(build.path)
     end
     store.delete(party.path)
