@@ -7,6 +7,7 @@
   on the edit page.
 - A party build can share its name with the saved builds it uses. Deleting it now deletes
   only the builds of its name that it uses.
+- A party build in **Failed Loads** can be opened with **Edit**, to fix or delete it.
 
 ## 1.2.0
 

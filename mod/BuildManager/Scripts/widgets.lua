@@ -43,10 +43,16 @@ local TOAST = "/Game/UI/Widgets/CommonElements/ToastNotification/"
 local TOAST_SECONDS = 5
 -- EToastNotificationTheme: the plain one.
 local NEUTRAL = 1
+-- EScrollWhenFocusChanges: not at all, or at once.
+local NO_SCROLL, INSTANT_SCROLL = 0, 1
 -- EUINavigation
 local LEFT, RIGHT, UP, DOWN = 0, 1, 2, 3
 
 local widgets = {}
+
+--- Each of our windows' scrolling lists, by the window's name.
+---@type table<string, ScrollBox>
+local lists = {}
 
 --- A new widget of one of Unreal's own classes.
 --- Unchecked: the class's name says what is made, so the caller states it.
@@ -110,6 +116,8 @@ end
 function widgets.entry(owner, label, cost)
     local entry = create(SETS, "WBP_PassiveEffectsSetElement", owner) --[[@as Banner]]
     unhook(entry.BaseButton)
+    -- A press would otherwise leave it lit as selected, which means nothing here.
+    entry.BaseButton:SetIsSelectable(false)
     entry.PassiveEffectsSetName:SetText(FText(label))
     if cost then
         entry.LuminaPointCounter.LuminaPointCount:SetText(FText(tostring(cost)))
@@ -404,6 +412,24 @@ local function foot_button(window, label, name, side)
     return button, spare.BackActionBinding
 end
 
+--- Has a window's list scroll to keep the focused banner in view, or not. Keys and a
+--- controller need it to; a mouse player does all of their own scrolling.
+---@param window WindowWidget any of ours; one with no list is left alone
+---@param follows boolean
+function widgets.follow_focus(window, follows)
+    local scroll = lists[window:GetFullName()]
+    if scroll then
+        scroll:SetScrollWhenFocusChanges(follows and INSTANT_SCROLL or NO_SCROLL)
+    end
+end
+
+--- Shows a foot button, or takes it away while pressing it would do nothing.
+---@param button Button
+---@param offered boolean
+function widgets.offer(button, offered)
+    button:SetVisibility(offered and CLICKABLE or COLLAPSED)
+end
+
 --- A Delete button at the left of a set window's foot: R, or X on a controller.
 ---@param window SetModal
 ---@return Button? button nil if the window has no such foot
@@ -564,9 +590,8 @@ local function set_window(owner, title, count, total, layer)
 
     local holder = window.PassiveEffectsSetsTileView:GetParent() --[[@as ContentWidget]]
     local scroll = make("ScrollBox", holder) --[[@as ScrollBox]]
-    -- Keeps the focused banner in view once there are more than fit. 1 is instantly.
-    scroll:SetScrollWhenFocusChanges(1)
     holder:SetContent(scroll)
+    lists[window:GetFullName()] = scroll
     return window, scroll
 end
 

@@ -97,8 +97,10 @@ end
 ---@field choosing boolean? "list" and "party": whether the next pick is for the foot button
 ---@field party Party? "compose" and "name": the party build being edited, if not a new one
 ---@field name string? "name": the last name typed that can be used
----@field build Build|Party? "delete": the build in question. Its picks, if it has them, are
---- the party build's window to go back to
+---@field build Build|Party? "delete": the build in question
+---@field composer Window? "delete": the party build's window it was asked from, to go back to
+---@field failed Action? "failures", and a "compose" opened from one: what the Failed Loads
+--- banner does, to go back by
 ---@field picks table<string, Pick>? "compose", and "name" for a party build: what each
 --- character is to wear
 ---@field under Window? the one this is laid over, which is returned to
@@ -177,7 +179,7 @@ end
 
 --- Makes a window's key prompts suit each way of steering. Only the kinds of window with
 --- prompts to change are here.
----@type table<"list"|"party"|"compose"|"delete", table<"keys"|"mouse"|"controller", fun(window: Window)>>
+---@type table<"list"|"party"|"failures"|"compose"|"delete", table<"keys"|"mouse"|"controller", fun(window: Window)>>
 local DRESS = { list = {}, delete = {} }
 
 function DRESS.list.keys(window)
@@ -199,6 +201,7 @@ DRESS.party = {
     mouse = DRESS.list.mouse,
     controller = DRESS.list.controller,
 }
+DRESS.failures = DRESS.party
 -- A right click deletes nothing here, so the mouse is shown the key.
 DRESS.compose = { keys = DRESS.list.keys, mouse = DRESS.list.keys, controller = DRESS.list.controller }
 
@@ -219,9 +222,33 @@ function DRESS.delete.controller(window)
     widgets.redraw_prompt(modal.HoldConfirmActionBinding)
 end
 
---- Key prompts to suit how the player is steering.
+--- Whether the foot button can do anything from where the player is: not from a file too
+--- broken to edit. Under a mouse that is the banner it is over, and otherwise the focused one.
+---@param window Window
+---@return boolean
+local function foot_applies(window)
+    if window.kind ~= "failures" then
+        return true
+    end
+    local mouse = steering(window) == "mouse"
+    for _, item in ipairs(window.items) do
+        local button = item.button
+        if button:IsValid() then
+            if (mouse and button:IsHovered()) or (not mouse and button:HasKeyboardFocus()) then
+                return item.build ~= nil
+            end
+        end
+    end
+    return true
+end
+
+--- The foot button, there only where it applies, with a key prompt to suit how the player is
+--- steering.
 ---@param window Window
 local function dress(window)
+    if window.foot then
+        widgets.offer(window.foot, foot_applies(window))
+    end
     local dresses = DRESS[window.kind]
     if not dresses or (window.kind ~= "delete" and not window.prompt) then
         return
@@ -244,6 +271,9 @@ end
 --- focus, so this is where the player still is.
 function menu.input_changed()
     if current and current.focused then
+        -- Before the window moves focus, so that the list is ready to follow or to stay put.
+        local navigating = game.on_controller() or game.is_navigating(current.widget)
+        widgets.follow_focus(current.widget, navigating)
         current.focused = focused_button(current) or current.focused
         restore_focus_soon()
         dress_soon(current)
@@ -254,6 +284,7 @@ end
 function menu.arrow_pressed()
     if current and current.focused then
         current.by_key = true
+        widgets.follow_focus(current.widget, true)
         dress(current)
         menu.restore_focus()
     end
@@ -298,7 +329,9 @@ end
 ---@param screen Widget
 ---@param list Window
 local function focus_for_keys(screen, list)
-    if game.is_navigating(screen) then
+    local navigating = game.is_navigating(screen)
+    widgets.follow_focus(list.widget, navigating)
+    if navigating then
         list.focused:SetFocus()
         restore_focus_soon()
     end
@@ -328,7 +361,8 @@ local function offer_foot(list, widget, entries, builds, make)
     for position, entry in ipairs(entries) do
         list.items[position] = { button = entry.BaseButton, build = builds[position] }
     end
-    if #builds > 0 then
+    -- Not every banner need have one.
+    if next(builds) then
         add_foot(list, widget, make)
     end
 end
@@ -385,10 +419,20 @@ end
 local function show_failures(screen, character, action)
     close()
     local widget, entries = widgets.failures(screen, action.title, action.total, action.failures)
-    local window = hold_list("failures", character, widget, entries, {})
+    -- A party build whose file can be read is edited from here.
+    local leads, broken = {}, {}
+    for position, failure in ipairs(action.failures) do
+        if failure.party then
+            broken[position] = failure.party
+            leads[position] = { call = "pick", build = failure.party }
+        end
+    end
+    local window = hold_list("failures", character, widget, entries, leads)
+    window.title, window.failed = action.title, action
     press(window, widget.BackButton, { call = "back" })
     widgets.navigate(entries, 1)
     focus_for_keys(screen, window)
+    offer_foot(window, widget, entries, broken, widgets.edit_prompt)
 end
 
 --- The screen a window belongs to, if it is still the one being looked at.
@@ -472,7 +516,8 @@ end
 ---@param chosen table<string, Pick>? what each is to start with; everyone in what they have
 --- on unless given
 ---@param party Party? the one being edited
-local function show_composer(page, chosen, party)
+---@param failed Action? the Failed Loads banner's, if it is edited from there
+local function show_composer(page, chosen, party, failed)
     close()
     local roster = game.list_roster()
     local entries, leads, picks = {}, {}, {}
@@ -484,7 +529,7 @@ local function show_composer(page, chosen, party)
     local title = party and "Edit " .. party.name or "New Party Build"
     local widget = widgets.popup(page, title, #members_of(picks), #roster, entries)
     local composer = hold_list("compose", nil, widget, entries, leads)
-    composer.picks, composer.party = picks, party
+    composer.picks, composer.party, composer.failed = picks, party, failed
     press(composer, widget.BackButton, { call = "back" })
     widgets.navigate(entries)
     local save = widgets.save_button(widget)
@@ -617,12 +662,12 @@ end
 ---@param character string? whose list it was chosen from; nil for a party build
 ---@param build Build|Party
 ---@param by_key boolean? whether a key asked for this, whatever the mouse did last
----@param picks table<string, Pick>? those of the party build's window it was asked from
-local function ask_delete(screen, character, build, by_key, picks)
+---@param composer Window? the party build's window it was asked from
+local function ask_delete(screen, character, build, by_key, composer)
     close()
     local title, question = word_delete(character, build)
     local window = hold("delete", character, widgets.confirm_window(screen, title, question, "Delete"))
-    window.build, window.picks = build, picks
+    window.build, window.composer = build, composer
     local answers = window.widget --[[@as ModalPopup]]
     window.focusable = { answers.HoldConfirmButton, answers.CancelButton }
     window.focused = answers.HoldConfirmButton
@@ -649,9 +694,9 @@ local function finish_delete(window, accepted)
             store.delete_party(window.build --[[@as Party]])
         end
     end
-    local page = game.find_party_page()
-    if not accepted and window.picks and page and not current then
-        show_composer(page, window.picks, window.build --[[@as Party]])
+    local page, composer = game.find_party_page(), window.composer
+    if not accepted and composer and page and not current then
+        show_composer(page, composer.picks, composer.party, composer.failed)
     else
         reopen(window.character)
     end
@@ -699,9 +744,9 @@ end
 ---@param build Build|Party
 ---@param by_key boolean? whether a key asked for this
 local function act_on(list, screen, build, by_key)
-    if list.kind == "party" then
+    if not list.character then
         local party = build --[[@as Party]]
-        show_composer(screen --[[@as PartyPage]], picks_of(party), party)
+        show_composer(screen --[[@as PartyPage]], picks_of(party), party, list.failed)
     else
         ask_delete(screen, list.character, build, by_key)
     end
@@ -729,7 +774,11 @@ local function foot_pressed(window, screen)
     -- With the mouse elsewhere, it was the key that pressed the prompt.
     local by_key = not window.foot:IsHovered()
     if window.kind == "compose" then
-        ask_delete(screen, nil, window.party, by_key, window.picks)
+        ask_delete(screen, nil, window.party, by_key, window)
+        return
+    end
+    -- Its key still arrives while the button is away.
+    if not foot_applies(window) then
         return
     end
     local build = hovered_build(window) or focused_build(window)
@@ -740,7 +789,7 @@ local function foot_pressed(window, screen)
     window.choosing = not window.choosing
     local listing = window.widget --[[@as SetModal]]
     local heading = assert(window.title, "the list has no heading")
-    local question = window.kind == "party" and "Edit which party build?" or "Delete which build?"
+    local question = window.character and "Delete which build?" or "Edit which party build?"
     widgets.set_title(listing, window.choosing and question or heading)
 end
 
@@ -814,7 +863,17 @@ function menu.hovered(button)
     end
     if ours then
         window.by_key = false
+        -- The game calls whatever a key or controller focuses hovered too.
+        widgets.follow_focus(window.widget, steering(window) ~= "mouse")
         dress_soon(window)
+    end
+end
+
+--- Focus has moved, or the mouse has left a button, so the foot button may no longer suit
+--- where the player is.
+function menu.moved()
+    if current and current.foot then
+        dress_soon(current)
     end
 end
 
@@ -847,16 +906,21 @@ function menu.overview_shown(overview)
 end
 
 --- Opens what came before a window that has gone: the party build a name was asked for,
---- or else the list.
+--- the Failed Loads a party build was edited from, or else the list.
 ---@param window Window
 local function go_back(window)
-    if window.kind ~= "name" or not window.picks then
-        reopen(window.character)
-        return
-    end
     local page = game.find_party_page()
-    if page and not current then
-        show_composer(page, window.picks)
+    local clear = page and not current
+    if window.kind == "name" and window.picks then
+        if clear then
+            show_composer(page --[[@as PartyPage]], window.picks)
+        end
+    elseif window.kind == "compose" and window.failed then
+        if clear then
+            show_failures(page --[[@as PartyPage]], nil, window.failed)
+        end
+    else
+        reopen(window.character)
     end
 end
 
@@ -981,6 +1045,10 @@ end
 function CALLS.pick(window, screen, action)
     if window.choosing then
         act_on(window, screen, action.build)
+        return
+    end
+    -- What failed to load can be picked for editing, never to be worn.
+    if window.kind == "failures" then
         return
     end
     close()

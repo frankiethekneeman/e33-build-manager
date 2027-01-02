@@ -86,6 +86,7 @@
 
 ---@class ButtonBase: UserWidget
 ---@field SetIsFocusable fun(self: ButtonBase, focusable: boolean)
+---@field SetIsSelectable fun(self: ButtonBase, selectable: boolean)
 ---@field SetTriggeringInputAction fun(self: ButtonBase, action: InputAction)
 ---@field OnButtonBaseClicked Delegate
 

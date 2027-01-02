@@ -155,6 +155,12 @@ function parties.list()
         if name then
             usable[#usable + 1] = { name = name, path = path }
         else
+            ---@cast failure Failure
+            -- One that can still be read can be edited into one that works.
+            local readable, broken = pcall(read, path)
+            if readable then
+                failure.party = { name = broken, path = path }
+            end
             failures[#failures + 1] = failure
         end
     end

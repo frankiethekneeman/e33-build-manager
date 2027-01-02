@@ -354,6 +354,46 @@ def test_opened_with_the_mouse_nothing_is_lit_until_an_arrow(
     assert lua.eval("focused.class") == "WBP_BaseButton_C"
 
 
+@pytest.mark.parametrize(
+    ("navigating", "then"), [("true", "follows"), ("false", "stays")], ids=["keys", "mouse"]
+)
+def test_a_list_opens_following_focus_unless_the_mouse_is_in_use(
+    lua: LuaRuntime, scripts: Path, navigating: str, then: str
+) -> None:
+    lua.execute(f"navigating = {navigating}")
+    _open(lua, scripts, a="Lunerim", b="Lunerim")
+    assert lua.eval("on_focus_move()") == then
+
+
+@pytest.mark.parametrize(
+    ("start", "switch", "then"),
+    [
+        ("false", "binds.DOWN_ARROW()", "follows"),
+        ("true", "point_at(buttons[1])", "stays"),
+        ("false", 'input_type = 1; fire("Modal_C:OnInputMethodChanged", {})', "follows"),
+        ("true", 'navigating = false; fire("Modal_C:OnInputMethodChanged", {})', "stays"),
+    ],
+    ids=["to an arrow", "to the pointer", "to a controller", "to the mouse"],
+)
+def test_a_list_changes_whether_it_follows_focus_with_the_player(
+    lua: LuaRuntime, scripts: Path, start: str, switch: str, then: str
+) -> None:
+    lua.execute(f"navigating = {start}")
+    _open(lua, scripts, a="Lunerim", b="Lunerim")
+    lua.execute(f"frames(); {switch}; frames()")
+    assert lua.eval("on_focus_move()") == then
+
+
+@pytest.mark.parametrize("input_type", [0, 1], ids=["keys", "controller"])
+def test_a_list_keeps_following_focus_as_keys_or_a_controller_move_it(
+    lua: LuaRuntime, scripts: Path, input_type: int
+) -> None:
+    lua.execute(f"input_type = {input_type}")
+    _open(lua, scripts, a="Lunerim", b="Lunerim")
+    lua.execute("frames(); move_to(buttons[2])")
+    assert lua.eval("on_focus_move()") == "follows"
+
+
 def test_an_arrow_leaves_a_lit_build_to_the_game(lua: LuaRuntime, scripts: Path) -> None:
     _open(lua, scripts, a="Lunerim", b="Lunerim")
     lua.execute(f"frames(); focused = focused.rules[{_DOWN}]; had = focused")
@@ -852,3 +892,9 @@ def test_loading_logs_the_version_in_version_txt(lua: LuaRuntime, scripts: Path)
 def test_the_mod_loads_without_its_version_file(lua: LuaRuntime, scripts: Path) -> None:
     (scripts.parent / "version.txt").unlink()
     assert "[BuildManager] (version unknown) loaded\n" in _log_on_load(lua, scripts)
+
+
+def test_a_characters_failed_loads_offers_no_edit(lua: LuaRuntime, scripts: Path) -> None:
+    _open(lua, scripts, bad="Nothing")
+    lua.execute('click("Failed Loads (1)"); frames()')
+    assert "Edit" not in _popup(lua).split("\n")

@@ -23,7 +23,8 @@ Tested on the Steam version. The Game Pass version is untested; reports welcome.
   build also deletes the builds of its name that it uses.
 - Hold **Export Catalog** on the party screen to write out everything you have, with levels,
   stats, what is equipped and what weapon upgrades cost, for planning and writing builds.
-- A build that cannot be worn in full is not offered: **Failed Loads** lists it and says why.
+- A build that cannot be worn in full is not offered: **Failed Loads** lists it and says why,
+  and a party build can be fixed or deleted from there.
 - Ships with one build, **Empty**, which takes off all Pictos, Luminas and skills.
 - Mouse, keyboard and controller.
 - A notice at the title screen says it is loaded. It and party builds can each be turned off
