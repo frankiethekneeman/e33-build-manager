@@ -10,19 +10,19 @@ local problems = {}
 local PLURALS = { pictos = "Pictos", skills = "skills" }
 local TITLES = { weapon = "Weapon", picto = "Picto" }
 
----@param problem Problem one about a thing
----@return string name the thing's, as a message gives it
-local function name_thing(problem)
-    local thing = assert(problem.thing)
-    if thing.type == "skill" then
+---@param problem Problem one about an equippable
+---@return string name the equippable's, as a message gives it
+local function name_equippable(problem)
+    local equippable = assert(problem.equippable)
+    if equippable.type == "skill" then
         -- A skill's name is read from the character whose it is.
         local data = game.find_character(assert(problem.character)) --[[@as CharacterData]]
-        return names.skill(thing.id, data)
+        return names.skill(equippable.id, data)
     end
-    if thing.type == "lumina" then
-        return names.passive(thing.id)
+    if equippable.type == "lumina" then
+        return names.passive(equippable.id)
     end
-    return names.item(thing.id)
+    return names.item(equippable.id)
 end
 
 --- What a player reads for each kind.
@@ -35,16 +35,16 @@ local WORDS = {
         return "You have no character called " .. assert(problem.character)
     end,
     not_owned = function(problem)
-        return TITLES[assert(problem.thing).type] .. " " .. name_thing(problem) .. " is not owned"
+        return TITLES[assert(problem.equippable).type] .. " " .. name_equippable(problem) .. " is not owned"
     end,
     not_wieldable = function(problem)
-        return name_thing(problem) .. " is not a weapon this character can use"
+        return name_equippable(problem) .. " is not a weapon this character can use"
     end,
     not_a_picto = function(problem)
-        return name_thing(problem) .. " is not a Picto"
+        return name_equippable(problem) .. " is not a Picto"
     end,
     listed_twice = function(problem)
-        return name_thing(problem) .. " is listed twice in " .. assert(problem.thing).type .. "s"
+        return name_equippable(problem) .. " is listed twice in " .. assert(problem.equippable).type .. "s"
     end,
     too_many = function(problem)
         return string.format(
@@ -56,28 +56,28 @@ local WORDS = {
     end,
     worn = function(problem)
         local wearer = assert(problem.wearers)[1]
-        return "Picto " .. name_thing(problem) .. " is worn by " .. names.character(wearer)
+        return "Picto " .. name_equippable(problem) .. " is worn by " .. names.character(wearer)
     end,
     wanted_twice = function(problem)
         local wearers = assert(problem.wearers)
         return string.format(
             "Picto %s is wanted by %s and %s",
-            name_thing(problem),
+            name_equippable(problem),
             names.character(wearers[1]),
             names.character(wearers[2])
         )
     end,
     not_learned = function(problem)
-        return "Skill " .. name_thing(problem) .. " is not learned"
+        return "Skill " .. name_equippable(problem) .. " is not learned"
     end,
     gradient = function(problem)
-        return name_thing(problem) .. " is a Gradient Attack and takes no skill slot"
+        return name_equippable(problem) .. " is a Gradient Attack and takes no skill slot"
     end,
     picto_and_lumina = function(problem)
-        return name_thing(problem) .. " is both a Picto and a Lumina"
+        return name_equippable(problem) .. " is both a Picto and a Lumina"
     end,
     not_mastered = function(problem)
-        return "Picto " .. name_thing(problem) .. " is not mastered, so it is not available as a Lumina"
+        return "Picto " .. name_equippable(problem) .. " is not mastered, so it is not available as a Lumina"
     end,
     over_budget = function(problem)
         return string.format("The Luminas cost %d and there are %d points", problem.count, problem.limit)

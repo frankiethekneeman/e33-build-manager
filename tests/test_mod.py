@@ -939,11 +939,11 @@ def _about(kind: str, **fields: object) -> dict[str, object]:
     [
         (
             _loadout(weapon="Nothing"),
-            _about("not_owned", thing={"type": "weapon", "id": "Nothing"}),
+            _about("not_owned", equippable={"type": "weapon", "id": "Nothing"}),
         ),
         (
             _loadout(pictos=["Dodge"]),
-            _about("worn", thing={"type": "picto", "id": "Dodge"}, wearers=["Sciel"]),
+            _about("worn", equippable={"type": "picto", "id": "Dodge"}, wearers=["Sciel"]),
         ),
         (
             _loadout(pictos=["a", "b", "c", "d"]),
@@ -968,7 +968,7 @@ def _party_problems(lua: LuaRuntime, loadout: str) -> list[dict[str, object]]:
 
 def test_a_party_marks_whose_loadout_a_problem_is_with(lua: LuaRuntime) -> None:
     problems = _party_problems(lua, _loadout(weapon="Nothing"))
-    problem = _about("not_owned", thing={"type": "weapon", "id": "Nothing"}, in_party=True)
+    problem = _about("not_owned", equippable={"type": "weapon", "id": "Nothing"}, in_party=True)
     assert problem in problems
 
 
@@ -976,6 +976,6 @@ def test_a_party_names_both_who_want_one_picto(lua: LuaRuntime) -> None:
     problems = _party_problems(lua, _loadout(pictos=["Fresh"]))
     assert {
         "kind": "wanted_twice",
-        "thing": {"type": "picto", "id": "Fresh"},
+        "equippable": {"type": "picto", "id": "Fresh"},
         "wearers": ["Lune", "Sciel"],
     } in problems

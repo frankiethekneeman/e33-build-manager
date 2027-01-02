@@ -7,10 +7,10 @@ from lupa.lua54 import LuaRuntime
 
 _ROOT = Path(__file__).resolve().parents[1]
 
-_PICTO = 'thing = { type = "picto", id = "Nothing" }'
-_WEAPON = 'thing = { type = "weapon", id = "Nothing" }'
-_SKILL = 'thing = { type = "skill", id = "Nothing" }, character = "Lune"'
-_LUMINA = 'thing = { type = "lumina", id = "Nothing" }'
+_PICTO = 'equippable = { type = "picto", id = "Nothing" }'
+_WEAPON = 'equippable = { type = "weapon", id = "Nothing" }'
+_SKILL = 'equippable = { type = "skill", id = "Nothing" }, character = "Lune"'
+_LUMINA = 'equippable = { type = "lumina", id = "Nothing" }'
 _BOSS = 'character = "Lune", name = "Boss"'
 
 _WORDS = {

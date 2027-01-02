@@ -10,8 +10,8 @@
 ---@field luminas string[] only those the player chose: a worn Picto's is not listed
 ---@field skills string[] in slot order; Gradient Attacks take no slot
 
---- Something a problem is about, by the game's internal name.
----@class Thing
+--- Something a loadout puts on a character, by the game's internal name.
+---@class Equippable
 ---@field type "weapon"|"picto"|"lumina"|"skill"
 ---@field id string
 
@@ -47,8 +47,8 @@
 ---@field kind ProblemKind
 ---@field character string? whose loadout or build it is with, by internal name
 ---@field in_party boolean? one of several being dressed, so the words have to say whose
----@field thing Thing?
----@field wearers string[]? who wears the thing, or both who want it
+---@field equippable Equippable? the one the problem is about
+---@field wearers string[]? who wears it, or both who want it
 ---@field list "pictos"|"skills"|nil the list with too many in it
 ---@field count integer? how many are listed, or what they cost
 ---@field limit integer? how many there is room for, or points to spend

@@ -17,7 +17,7 @@ local function check_lists(data, loadout, reject)
         local seen = {}
         for _, name in ipairs(loadout[key]) do
             if seen[name] then
-                reject({ kind = "listed_twice", thing = { type = TYPES[key], id = name } })
+                reject({ kind = "listed_twice", equippable = { type = TYPES[key], id = name } })
             end
             seen[name] = true
         end
@@ -35,13 +35,13 @@ local function check_weapon(data, loadout, reject)
         return
     end
     local item = game.find_item(loadout.weapon)
-    local thing = { type = "weapon", id = loadout.weapon }
+    local equippable = { type = "weapon", id = loadout.weapon }
     if not item then
-        reject({ kind = "not_owned", thing = thing })
+        reject({ kind = "not_owned", equippable = equippable })
         return
     end
     if not game.can_wield(data, item) then
-        reject({ kind = "not_wieldable", thing = thing })
+        reject({ kind = "not_wieldable", equippable = equippable })
     end
 end
 
@@ -54,18 +54,18 @@ local function check_pictos(data, loadout, reject, freed)
     local own_name = data.HardcodedNameID:ToString()
     for _, id in ipairs(loadout.pictos) do
         local item = game.find_item(id)
-        local thing = { type = "picto", id = id }
+        local equippable = { type = "picto", id = id }
         if not item then
-            reject({ kind = "not_owned", thing = thing })
+            reject({ kind = "not_owned", equippable = equippable })
         elseif not game.is_picto(item) then
-            reject({ kind = "not_a_picto", thing = thing })
+            reject({ kind = "not_a_picto", equippable = equippable })
         end
         for _, other in ipairs(game.list_characters()) do
             local wearer = other.HardcodedNameID:ToString()
             if wearer ~= own_name and not freed[wearer] then
                 for _, gear in ipairs(game.list_gear(other)) do
                     if gear.id == id then
-                        reject({ kind = "worn", thing = thing, wearers = { wearer } })
+                        reject({ kind = "worn", equippable = equippable, wearers = { wearer } })
                     end
                 end
             end
@@ -80,11 +80,11 @@ local function check_skills(data, loadout, reject)
     local unlocked = game.collect_skills(game.find_skill_system(data))
     for _, name in ipairs(loadout.skills) do
         local skill = unlocked[name:lower()]
-        local thing = { type = "skill", id = name }
+        local equippable = { type = "skill", id = name }
         if not skill then
-            reject({ kind = "not_learned", thing = thing })
+            reject({ kind = "not_learned", equippable = equippable })
         elseif skill.SkillType == game.GRADIENT then
-            reject({ kind = "gradient", thing = thing })
+            reject({ kind = "gradient", equippable = equippable })
         end
     end
 end
@@ -100,12 +100,12 @@ local function check_luminas(data, loadout, reject)
     local mastered = game.collect_mastered()
     local total = 0
     for _, id in ipairs(loadout.luminas) do
-        local thing = { type = "lumina", id = id }
+        local equippable = { type = "lumina", id = id }
         if slotted[id] then
-            reject({ kind = "picto_and_lumina", thing = thing })
+            reject({ kind = "picto_and_lumina", equippable = equippable })
         end
         if not mastered[id] then
-            reject({ kind = "not_mastered", thing = thing })
+            reject({ kind = "not_mastered", equippable = equippable })
         else
             total = total + game.lumina_cost(id)
         end

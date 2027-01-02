@@ -126,7 +126,7 @@ function parties.problems(members)
                 if claimed[id] then
                     wrong[#wrong + 1] = {
                         kind = "wanted_twice",
-                        thing = { type = "picto", id = id },
+                        equippable = { type = "picto", id = id },
                         wearers = { claimed[id], member.character },
                     }
                 end
