@@ -222,9 +222,33 @@ function DRESS.delete.controller(window)
     widgets.redraw_prompt(modal.HoldConfirmActionBinding)
 end
 
---- Key prompts to suit how the player is steering.
+--- Whether the foot button can do anything from where the player is: not from a file too
+--- broken to edit. Under a mouse that is the banner it is over, and otherwise the focused one.
+---@param window Window
+---@return boolean
+local function foot_applies(window)
+    if window.kind ~= "failures" then
+        return true
+    end
+    local mouse = steering(window) == "mouse"
+    for _, item in ipairs(window.items) do
+        local button = item.button
+        if button:IsValid() then
+            if (mouse and button:IsHovered()) or (not mouse and button:HasKeyboardFocus()) then
+                return item.build ~= nil
+            end
+        end
+    end
+    return true
+end
+
+--- The foot button, there only where it applies, with a key prompt to suit how the player is
+--- steering.
 ---@param window Window
 local function dress(window)
+    if window.foot then
+        widgets.offer(window.foot, foot_applies(window))
+    end
     local dresses = DRESS[window.kind]
     if not dresses or (window.kind ~= "delete" and not window.prompt) then
         return
@@ -247,6 +271,9 @@ end
 --- focus, so this is where the player still is.
 function menu.input_changed()
     if current and current.focused then
+        -- Before the window moves focus, so that the list is ready to follow or to stay put.
+        local navigating = game.on_controller() or game.is_navigating(current.widget)
+        widgets.follow_focus(current.widget, navigating)
         current.focused = focused_button(current) or current.focused
         restore_focus_soon()
         dress_soon(current)
@@ -257,6 +284,7 @@ end
 function menu.arrow_pressed()
     if current and current.focused then
         current.by_key = true
+        widgets.follow_focus(current.widget, true)
         dress(current)
         menu.restore_focus()
     end
@@ -301,7 +329,9 @@ end
 ---@param screen Widget
 ---@param list Window
 local function focus_for_keys(screen, list)
-    if game.is_navigating(screen) then
+    local navigating = game.is_navigating(screen)
+    widgets.follow_focus(list.widget, navigating)
+    if navigating then
         list.focused:SetFocus()
         restore_focus_soon()
     end
@@ -747,6 +777,10 @@ local function foot_pressed(window, screen)
         ask_delete(screen, nil, window.party, by_key, window)
         return
     end
+    -- Its key still arrives while the button is away.
+    if not foot_applies(window) then
+        return
+    end
     local build = hovered_build(window) or focused_build(window)
     if build and not window.choosing then
         act_on(window, screen, build, by_key)
@@ -829,7 +863,17 @@ function menu.hovered(button)
     end
     if ours then
         window.by_key = false
+        -- The game calls whatever a key or controller focuses hovered too.
+        widgets.follow_focus(window.widget, steering(window) ~= "mouse")
         dress_soon(window)
+    end
+end
+
+--- Focus has moved, or the mouse has left a button, so the foot button may no longer suit
+--- where the player is.
+function menu.moved()
+    if current and current.foot then
+        dress_soon(current)
     end
 end
 

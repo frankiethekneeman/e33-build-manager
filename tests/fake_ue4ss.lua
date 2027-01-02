@@ -469,6 +469,12 @@ function fake_widget(class)
         widget.visibility = value
     end
     widget.SetContent = adopt
+    widget.SetIsSelectable = function(_, selectable)
+        widget.selectable = selectable
+    end
+    widget.SetScrollWhenFocusChanges = function(_, how)
+        widget.scroll_with_focus = how
+    end
     widget.IsValid = function()
         return true
     end
@@ -610,6 +616,16 @@ local function on_screen(visit)
     end
 end
 
+-- What the list in the window on top does when focus moves: "follows" it, or "stays".
+function on_focus_move()
+    local how
+    walk(top_window(), function(part)
+        how = part.scroll_with_focus or how
+    end)
+    assert(how, "the list was never told whether to follow focus")
+    return how ~= 0 and "follows" or "stays"
+end
+
 -- Every line of text in the window on top.
 function popup_text()
     local found = {}
@@ -727,6 +743,10 @@ function click(label)
         end
     end)
     assert(button, "no button says " .. label)
+    -- One of the game's buttons that can be selected is toggled by a press.
+    if button.selectable ~= false then
+        button.selected = not button.selected
+    end
     for _, handler in ipairs({ table.unpack(button.OnButtonBaseClicked.GetBindings()) }) do
         handler()
     end
@@ -741,6 +761,17 @@ function banner(label)
         end
     end)
     return assert(found, "no banner says " .. label)
+end
+
+-- Whether the button of this name at a window's foot can be seen.
+function on_show(label)
+    local found
+    on_screen(function(widget)
+        if widget.class == "WBP_BaseButton_C" and widget.parts and text_of(widget) == label then
+            found = widget
+        end
+    end)
+    return assert(found, "no foot button says " .. label).visibility ~= 1
 end
 
 local function element()
@@ -906,6 +937,21 @@ end
 function point_at(button)
     hovered = button
     navigating = false
+    fire("WBP_BaseButton_C:BP_OnHovered", button)
+end
+
+-- The mouse moves off a button, on to nothing.
+function point_away(button)
+    hovered = nil
+    fire("WBP_BaseButton_C:BP_OnUnhovered", button)
+end
+
+-- Focus moves on to a button, as from a controller or an arrow key. The game counts that as
+-- hovering it too.
+function move_to(button)
+    focused, hovered = button, button
+    navigating = true
+    fire("WBP_BaseButton_C:BP_OnFocusReceived", button)
     fire("WBP_BaseButton_C:BP_OnHovered", button)
 end
 

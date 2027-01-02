@@ -68,6 +68,8 @@ local ANSWER = { "InGame_Menu/Modal/WBP_ModalPopup", "NotifyUserResponse" }
 
 -- The pointer has moved on to a button, in our windows or anywhere else.
 local HOVER = { "CommonElements/Buttons/WBP_BaseButton", "BP_OnHovered" }
+-- The same button's other ways of saying that the player has moved on to or off one.
+local MOVED = { "BP_OnFocusReceived", "BP_OnUnhovered" }
 
 local hooked = {}
 
@@ -117,6 +119,13 @@ local function hook_menus()
             run("hovered", context:get())
         end
     end)
+    for _, moment in ipairs(MOVED) do
+        hook(HOVER[1], moment, function()
+            if menu.showing() then
+                run("moved")
+            end
+        end)
+    end
     hook(ANSWER[1], ANSWER[2], function(context, response)
         -- At once: the window closes next.
         run("answered", context:get(), response:get())

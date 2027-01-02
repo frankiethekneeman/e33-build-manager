@@ -807,6 +807,66 @@ def test_a_party_file_that_cannot_be_read_is_not_offered_for_editing(
     assert "Edit" not in str(empty.eval("popup_text()")).split("\n")
 
 
+def _failed_beside_junk(lua: LuaRuntime, mod: Path, junk: str = "junk.json") -> None:
+    """Open the party Failed Loads on one file that can be edited and one too broken to be."""
+    _own(mod, "Lune", "Mine", "a")
+    _own(mod, "Sciel", "Boss", "a")
+    _party(mod, {"name": "Big fight", "builds": {"Lune": "Gone", "Sciel": "Boss"}})
+    (mod / "Builds/Party" / junk).write_text("junk")
+    _open(lua, mod)
+    lua.execute('click("Failed Loads (2)"); frames()')
+
+
+_ON_JUNK = ['move_to(banner("junk.json"))', 'point_at(banner("junk.json"))']
+
+
+@pytest.mark.parametrize("arrive", _ON_JUNK, ids=["focus", "mouse"])
+def test_the_edit_prompt_goes_while_the_player_is_on_a_file_too_broken_to_edit(
+    empty: LuaRuntime, mod: Path, arrive: str
+) -> None:
+    _failed_beside_junk(empty, mod)
+    empty.execute(arrive)
+    assert not empty.eval('on_show("Edit")')
+
+
+@pytest.mark.parametrize(
+    "visit",
+    [
+        'move_to(banner("junk.json")); move_to(banner("boss.json"))',
+        'point_at(banner("junk.json")); point_away(banner("junk.json"))',
+    ],
+    ids=["focus", "mouse"],
+)
+def test_the_edit_prompt_returns_once_the_player_leaves_a_broken_file(
+    empty: LuaRuntime, mod: Path, visit: str
+) -> None:
+    _failed_beside_junk(empty, mod)
+    empty.execute(visit)
+    assert empty.eval('on_show("Edit")')
+
+
+def test_there_is_no_edit_prompt_when_focus_opens_on_a_broken_file(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _failed_beside_junk(empty, mod, junk="a-junk.json")
+    assert not empty.eval('on_show("Edit")')
+
+
+@pytest.mark.parametrize("arrive", _ON_JUNK, ids=["focus", "mouse"])
+def test_the_edit_key_does_nothing_on_a_file_too_broken_to_edit(
+    empty: LuaRuntime, mod: Path, arrive: str
+) -> None:
+    _failed_beside_junk(empty, mod)
+    empty.execute(f'{arrive}; click("Edit"); frames()')
+    assert _title(empty) == "Party Failed Loads"
+
+
+def test_pressing_a_file_that_leads_nowhere_does_not_mark_it(empty: LuaRuntime, mod: Path) -> None:
+    _failed_beside_junk(empty, mod)
+    empty.execute('click("junk.json")')
+    assert not empty.eval('banner("junk.json").selected')
+
+
 def test_fixing_a_failed_party_build_lists_it(empty: LuaRuntime, mod: Path) -> None:
     _edit_failed(empty, mod)
     _pick(empty, "Lune", "Mine", was="Gone")
