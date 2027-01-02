@@ -13,6 +13,7 @@ local catalog = require("catalog")
 local settings = require("settings")
 local names = require("names")
 local problems = require("problems")
+local equipped = require("equipped")
 
 local OVERVIEW = "WBP_GM_CharacterOverview_C"
 -- Frames for the game to finish moving focus before it is moved back.
@@ -373,6 +374,7 @@ end
 ---@param overview CharacterOverview their overview screen
 ---@param character string internal name
 local function show_list(overview, character)
+    equipped.audit()
     local usable, failures = builds.list(character)
     local entries, picks = {}, {}
     for position, build in ipairs(usable) do
@@ -395,6 +397,7 @@ end
 --- Opens the list of party builds.
 ---@param page PartyPage the party screen
 local function show_parties(page)
+    equipped.audit()
     local usable, failures = parties.list()
     local entries, picks = {}, {}
     for position, party in ipairs(usable) do
@@ -551,11 +554,7 @@ end
 local function show_choices(page, composer, action)
     local member = assert(action.member)
     composer.focused = action.banner.BaseButton
-    local freed = {}
-    for _, other in ipairs(game.list_roster()) do
-        freed[other.id] = true
-    end
-    local usable = builds.list(member, freed)
+    local usable = builds.choices(member)
     -- Editing makes no new builds, so it has no use for what is on now.
     local options = composer.party and { LEFT_OUT } or { AS_WORN, LEFT_OUT }
     for _, build in ipairs(usable) do

@@ -7,6 +7,7 @@ local json = require("vendor.json")
 local folder = require("folder")
 local offered = require("offered")
 local parties = require("parties")
+local equipped = require("equipped")
 local release = require("release")
 local problems = require("problems")
 
@@ -220,7 +221,7 @@ function store.party_problem(members)
         end
         checked[position] = { character = member.character, build = member.build, loadout = loadout }
     end
-    return parties.problems(checked)[1]
+    return parties.problems(equipped.read(), checked)[1]
 end
 
 --- A party file, laid out like a build file.

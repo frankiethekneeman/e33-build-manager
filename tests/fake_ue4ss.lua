@@ -448,6 +448,12 @@ end
 
 local lune = character("Lune", _G)
 local sciel = character("Sciel", sciel_worn)
+-- Who the game has, so that a test can have another join.
+local present = { sciel, lune }
+
+function join(name)
+    present[#present + 1] = character(name, { weapon = "Scythe", pictos = {}, passives = {}, slots = {} })
+end
 
 local count = 0
 local function ignore() end
@@ -1057,8 +1063,8 @@ local menu = {
     CurrentActiveWidget = page,
 }
 
-costs = { Dodger = 1, AutoShell = 10, Big = 9 }
-learnt = { Dodger = true, AutoShell = true, Big = true, Fresh = false }
+costs = { Dodger = 1, AutoShell = 10, Big = 9, OldLumina = 1 }
+learnt = { Dodger = true, AutoShell = true, Big = true, Fresh = false, OldLumina = true }
 -- Who is in the party, in order, and what is carried besides gear, as { id, amount }.
 active = { "Sciel", "Lune" }
 carried = {
@@ -1420,7 +1426,7 @@ end
 
 FindAllOf = function(class)
     if class == "BP_CharacterData_C" then
-        return { sciel, lune }
+        return present
     end
     if class == "WBP_GM_CharacterMenuContainer_C" then
         return { menu }

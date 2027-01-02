@@ -152,6 +152,34 @@ def test_two_members_cannot_want_the_same_picto(lua: LuaRuntime, mod: Path) -> N
     assert "Picto “Fresh” is wanted by Lune and Sciel" in logged
 
 
+def test_a_member_whose_build_is_missing_does_not_hold_their_pictos_from_others(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=["Dodge"])
+    _party(mod, {"name": "x", "builds": {"Lune": "Boss", "Sciel": "Gone"}})
+    _open(lua, mod)
+    logged = str(lua.eval('table.concat(lines, "\\n")'))
+    assert "worn by Sciel" not in logged
+
+
+def test_a_picto_one_member_lists_twice_is_not_also_wanted_by_two(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=["Fresh", "Fresh"])
+    _party(mod, {"name": "Solo", "builds": {"Lune": "Boss"}})
+    _open(lua, mod)
+    logged = str(lua.eval('table.concat(lines, "\\n")'))
+    assert "wanted by" not in logged
+
+
+def test_opening_the_party_builds_audits_what_everyone_has_on(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    lua.execute('sciel_worn.weapon = "Nothing"')
+    _open(lua, mod)
+    logged = str(lua.eval('table.concat(lines, "\\n")'))
+    assert "this is a bug" in logged
+
+
 def test_a_broken_build_still_keeps_its_name_from_a_shared_one(lua: LuaRuntime, mod: Path) -> None:
     _build(mod, "Lune", weapon="Lunerim", pictos=[""])
     own = mod / "Builds/Lune/a.json"
@@ -965,3 +993,67 @@ def test_a_party_problem_gives_the_name_on_screen_then_the_one_a_file_uses(
     lua.execute(f'display_names["{thing}"] = "{shown}"')
     _open(lua, mod)
     assert problem in str(lua.eval('table.concat(lines, "\\n")'))
+
+
+def _count_reads_of_what_is_on(lua: LuaRuntime) -> None:
+    """Count the characters whose loadout is read from here on."""
+    lua.execute("""
+        reads = 0
+        local game = require("game")
+        local read = game.read_loadout
+        game.read_loadout = function(data)
+            reads = reads + 1
+            return read(data)
+        end
+    """)
+
+
+def test_listing_party_builds_reads_what_each_character_has_on_once(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _swap(mod)
+    again = {"name": "Rematch", "builds": {"Lune": "Boss", "Sciel": "Boss"}}
+    (mod / "Builds/Party/again.json").write_text(json.dumps(again))
+    _start(lua, mod)
+    _count_reads_of_what_is_on(lua)
+    lua.execute('require("parties").list()')
+    assert lua.eval("reads") == 2
+
+
+def test_listing_a_characters_builds_reads_what_each_has_on_once(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=["Dodge"], stem="a")
+    _build(mod, "Lune", weapon="Lunerim", pictos=[], stem="b")
+    _start(lua, mod)
+    _count_reads_of_what_is_on(lua)
+    lua.execute('require("builds").list("Lune")')
+    assert lua.eval("reads") == 2
+
+
+def _two_parties_sharing_a_lumina(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    loadout = {"pictos": [], "luminas": ["OldLumina"], "skills": []}
+    build = {"name": "Boss", "character": "Lune", "loadout": loadout}
+    (mod / "Builds/Lune/a.json").write_text(json.dumps(build))
+    again = {"name": "Rematch", "builds": {"Lune": "Boss", "Sciel": "Boss"}}
+    (mod / "Builds/Party/again.json").write_text(json.dumps(again))
+    _start(lua, mod)
+
+
+@pytest.mark.parametrize("read", ["collect_mastered", "lumina_cost"])
+def test_listing_party_builds_reads_what_they_share_from_the_game_once(
+    lua: LuaRuntime, mod: Path, read: str
+) -> None:
+    _two_parties_sharing_a_lumina(lua, mod)
+    lua.execute(f"""
+        reads = 0
+        local game = require("game")
+        local real = game.{read}
+        game.{read} = function(...)
+            reads = reads + 1
+            return real(...)
+        end
+        require("parties").list()
+    """)
+    assert lua.eval("reads") == 1

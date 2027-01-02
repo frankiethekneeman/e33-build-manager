@@ -109,6 +109,7 @@ def test_catalog_lists_the_mastered_luminas_with_costs(lua: LuaRuntime, mod: Pat
         {"id": "AutoShell", "name": "AutoShell", "cost": 10, "description": ""},
         {"id": "Big", "name": "Big One", "cost": 9, "description": ""},
         {"id": "Dodger", "name": "Dodger", "cost": 1, "description": ""},
+        {"id": "OldLumina", "name": "OldLumina", "cost": 1, "description": ""},
     ]
 
 
