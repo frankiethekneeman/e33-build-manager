@@ -32,6 +32,8 @@
 --- A game map. What it holds comes wrapped, as Parameters.
 ---@class TMap
 ---@field ForEach fun(self: TMap, callback: fun(key: Parameter, value: Parameter))
+---@field Contains fun(self: TMap, key: FName): boolean
+---@field Find fun(self: TMap, key: FName): Parameter it is an error for there to be none
 
 --- A value the game hands over wrapped, unwrapped with `get`.
 ---@class Parameter

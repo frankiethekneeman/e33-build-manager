@@ -174,6 +174,17 @@ local function find_instance()
     return FindFirstOf("BP_jRPG_GI_Custom_C") --[[@as GameInstance]]
 end
 
+--- What one of the game's maps holds for a name, without scanning every object for it.
+---@param map TMap keyed by name
+---@param name string
+---@return UObject? held
+local function look_up(map, name)
+    local key = FName(name)
+    if map:Contains(key) then
+        return game.unwrap(map:Find(key))
+    end
+end
+
 --- What upgrades weapons, and knows what that takes.
 ---@return InventorySystem
 function game.find_upgrade_system()
@@ -261,10 +272,10 @@ end
 ---@param name string internal name, such as "Maelle"
 ---@return CharacterData? data nil if the player has no such character
 function game.find_character(name)
-    for _, data in ipairs(game.list_characters()) do
-        if data.HardcodedNameID:ToString() == name then
-            return data
-        end
+    local data = look_up(find_instance().CharactersCollection, name) --[[@as CharacterData?]]
+    -- The map takes a name in any case of letter, and everything else compares them exactly.
+    if data and data.HardcodedNameID:ToString() == name then
+        return data
     end
 end
 
@@ -341,10 +352,9 @@ end
 ---@param id string a weapon's or Picto's internal name
 ---@return Item? item nil if it is not owned
 function game.find_item(id)
-    for _, item in ipairs(list_instances()) do
-        if item.ItemDefinitionID:ToString() == id then
-            return item
-        end
+    local item = look_up(find_instance().InventorySystem.ItemInstances, id) --[[@as Item?]]
+    if item and item.ItemDefinitionID:ToString() == id then
+        return item
     end
 end
 

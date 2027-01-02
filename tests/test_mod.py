@@ -67,6 +67,28 @@ def _read(lua: LuaRuntime, part: str) -> str:
 
 
 @pytest.mark.parametrize(
+    "lookup", ['find_item("Dodge")', 'find_character("Sciel")'], ids=["an item", "a character"]
+)
+def test_a_lookup_by_id_does_not_scan_every_object(lua: LuaRuntime, lookup: str) -> None:
+    lua.execute('FindAllOf = nil; game = require("game")')
+    assert lua.eval(f"game.{lookup} ~= nil")
+
+
+@pytest.mark.parametrize(
+    "lookup",
+    [
+        'find_item("Nothing")',
+        'find_item("dodge")',
+        'find_character("Nobody")',
+        'find_character("sciel")',
+    ],
+)
+def test_a_lookup_by_id_finds_only_that_exact_id(lua: LuaRuntime, lookup: str) -> None:
+    lua.execute('game = require("game")')
+    assert lua.eval(f"game.{lookup}") is None
+
+
+@pytest.mark.parametrize(
     ("part", "expected"),
     [
         ("weapon", "Lunerim"),
