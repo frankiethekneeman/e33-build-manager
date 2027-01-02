@@ -4,6 +4,7 @@ local game = require("game")
 local load_build = require("load")
 local offered = require("offered")
 local validate = require("validate")
+local problems = require("problems")
 
 local builds = {}
 
@@ -15,11 +16,11 @@ local builds = {}
 ---@return string|Failure name_or_failure the build's name, or else what was wrong
 local function read_valid(character, path, freed)
     local loaded, owner, loadout, name = pcall(load_build.read, path)
-    local problems = loaded and validate(character, loadout, freed) or { game.reason(owner) }
-    if #problems == 0 then
+    local found = loaded and validate(character, loadout, freed) or { problems.caught(owner) }
+    if #found == 0 then
         return loadout, name
     end
-    return nil, game.reject(path, problems)
+    return nil, problems.reject(path, found)
 end
 
 ---@param character string internal name

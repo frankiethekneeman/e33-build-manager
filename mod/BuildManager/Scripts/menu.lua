@@ -12,6 +12,7 @@ local parties = require("parties")
 local catalog = require("catalog")
 local settings = require("settings")
 local names = require("names")
+local problems = require("problems")
 
 local OVERVIEW = "WBP_GM_CharacterOverview_C"
 -- Frames for the game to finish moving focus before it is moved back.
@@ -616,7 +617,7 @@ local function accept_name(window)
     end
     if refusal then
         widgets.set_name(naming, window.name)
-        widgets.toast(naming, refusal)
+        widgets.toast(naming, problems.describe(refusal))
         return false
     end
     window.name = typed
@@ -1033,7 +1034,7 @@ function CALLS.name(window, screen)
     local members = members_of(window.picks)
     local problem = store.party_problem(members)
     if problem then
-        widgets.toast(window.widget, problem)
+        widgets.toast(window.widget, problems.describe(problem))
     elseif window.party then
         store.update_party(window.party, members)
         close()

@@ -10,7 +10,7 @@ local folder = require("folder")
 local load_build = require("load")
 local offered = require("offered")
 local validate = require("validate")
-local names = require("names")
+local problems = require("problems")
 
 local parties = { FOLDER = "Party" }
 
@@ -77,7 +77,10 @@ end
 ---@return Loadout loadout of the one build of that name the character is offered; it is an
 --- error for there to be none, or more than one
 local function find_build(character, name)
-    assert(game.find_character(character), "you have no character called " .. character)
+    assert(
+        game.find_character(character),
+        problems.throwable({ kind = "no_such_character", character = character })
+    )
     local found = {}
     for _, build in ipairs(offered(character)) do
         if build.name == name then
@@ -85,9 +88,8 @@ local function find_build(character, name)
             found[#found + 1] = loadout
         end
     end
-    local called = " build called " .. names.quoted(name)
-    assert(#found > 0, names.character(character) .. " has no" .. called)
-    assert(#found == 1, names.character(character) .. " has more than one" .. called)
+    assert(#found > 0, problems.throwable({ kind = "no_build", character = character, name = name }))
+    assert(#found == 1, problems.throwable({ kind = "several_builds", character = character, name = name }))
     return found[1]
 end
 
@@ -103,36 +105,36 @@ end
 --- Every reason the party cannot be dressed. Fills in the loadout of each member who names a
 --- build; one who does not must come with theirs.
 ---@param members PartyMember[]
----@return string[] problems empty if it can
+---@return Problem[] problems empty if it can
 function parties.problems(members)
-    local problems, dressed, claimed = {}, {}, {}
+    local wrong, dressed, claimed = {}, {}, {}
     for _, member in ipairs(members) do
         dressed[member.character] = true
     end
     for _, member in ipairs(members) do
         local found, loadout = pcall(loadout_of, member)
         if not found then
-            problems[#problems + 1] = game.reason(loadout)
+            wrong[#wrong + 1] = problems.caught(loadout)
         else
             member.loadout = loadout
             -- Every member's Pictos come off first, so they are free to one another.
             for _, problem in ipairs(validate(member.character, loadout, dressed)) do
-                problems[#problems + 1] = names.character(member.character) .. ": " .. problem
+                problem.in_party = true
+                wrong[#wrong + 1] = problem
             end
             for _, id in ipairs(loadout.pictos) do
                 if claimed[id] then
-                    problems[#problems + 1] = string.format(
-                        "Picto %s is wanted by %s and %s",
-                        names.item(id),
-                        names.character(claimed[id]),
-                        names.character(member.character)
-                    )
+                    wrong[#wrong + 1] = {
+                        kind = "wanted_twice",
+                        equippable = { type = "picto", id = id },
+                        wearers = { claimed[id], member.character },
+                    }
                 end
                 claimed[id] = member.character
             end
         end
     end
-    return problems
+    return wrong
 end
 
 ---@param path string a party file
@@ -140,11 +142,11 @@ end
 ---@return PartyMember[]|Failure members_or_failure its members, or else what was wrong
 local function read_valid(path)
     local loaded, name, members = pcall(read, path)
-    local problems = loaded and parties.problems(members) or { game.reason(name) }
-    if #problems == 0 then
+    local wrong = loaded and parties.problems(members) or { problems.caught(name) }
+    if #wrong == 0 then
         return name, members
     end
-    return nil, game.reject(path, problems)
+    return nil, problems.reject(path, wrong)
 end
 
 --- A party build that can be used.

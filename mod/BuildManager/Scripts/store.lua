@@ -8,7 +8,7 @@ local folder = require("folder")
 local offered = require("offered")
 local parties = require("parties")
 local release = require("release")
-local names = require("names")
+local problems = require("problems")
 
 -- Windows will not give a file these names.
 local RESERVED = { "^con$", "^prn$", "^aux$", "^nul$", "^com%d$", "^lpt%d$" }
@@ -17,16 +17,17 @@ local store = {}
 
 ---@param character string internal name
 ---@param name string
----@return string? reason why they cannot be given a new build of this name; nil if they can
+---@return Problem? refusal why they cannot be given a new build of this name; nil if they can
 function store.refusal(character, name)
     if name == "" then
-        return "A build needs a name"
+        return { kind = "unnamed_build" }
     end
     for _, build in ipairs(offered(character)) do
         if build.name == name then
-            local holder = build.shared and "There is already a shared build"
-                or character .. " already has a build"
-            return holder .. " called " .. names.quoted(name)
+            if build.shared then
+                return { kind = "shared_name_taken", name = name }
+            end
+            return { kind = "name_taken", character = character, name = name }
         end
     end
     return nil
@@ -36,13 +37,14 @@ end
 --- on, so the name has to be free for them. Anyone else may already have a build of it.
 ---@param name string
 ---@param members PartyMember[] who is to be in it, and the saved build each is to wear, if any
----@return string? reason why no such party build can be saved under this name; nil if one can
+---@return Problem? refusal why no such party build can be saved under this name; nil if
+--- one can
 function store.party_refusal(name, members)
     if name == "" then
-        return "A party build needs a name"
+        return { kind = "unnamed_party" }
     end
     if parties.taken(name) then
-        return "There is already a party build called " .. names.quoted(name)
+        return { kind = "party_name_taken", name = name }
     end
     for _, member in ipairs(members) do
         local reason = not member.build and store.refusal(member.character, name)
@@ -54,7 +56,7 @@ function store.party_refusal(name, members)
 end
 
 ---@param prefix string
----@param refusal fun(name: string): string?
+---@param refusal fun(name: string): Problem?
 ---@return string name the prefix and the first number not refused
 local function first_free(prefix, refusal)
     local number = 1
@@ -161,11 +163,14 @@ local function write_new(place, name, text)
 end
 
 ---@param character string internal name
----@return Loadout loadout what they have on; it is an error if it cannot be saved
+---@return Loadout loadout what they have on; a Problem is thrown if it cannot be saved
 local function read_worn(character)
-    local data = assert(game.find_character(character), character .. " was not found")
+    local data = assert(
+        game.find_character(character),
+        problems.throwable({ kind = "character_not_found", character = character })
+    )
     local loadout = game.read_loadout(data)
-    assert(loadout.weapon, character .. " has no weapon to save")
+    assert(loadout.weapon, problems.throwable({ kind = "no_weapon", character = character }))
     return loadout
 end
 
@@ -193,16 +198,16 @@ end
 ---@param name string
 function store.save(character, name)
     local refusal = store.refusal(character, name)
-    assert(not refusal, refusal)
+    assert(not refusal, refusal and problems.throwable(refusal))
     write_build(character, name, read_worn(character))
 end
 
 --- Why these characters cannot make up a party build, whatever it is called.
 ---@param members PartyMember[] who is in it, and the saved build each is to wear, if any
----@return string? reason nil if they can
+---@return Problem? problem the first there is; nil if they can
 function store.party_problem(members)
     if #members == 0 then
-        return "A party build needs someone in it"
+        return { kind = "empty_party" }
     end
     local checked = {}
     for position, member in ipairs(members) do
@@ -210,7 +215,7 @@ function store.party_problem(members)
         if not member.build then
             worn, loadout = pcall(read_worn, member.character)
             if not worn then
-                return game.reason(loadout)
+                return problems.caught(loadout)
             end
         end
         checked[position] = { character = member.character, build = member.build, loadout = loadout }
@@ -242,7 +247,7 @@ end
 ---@param members PartyMember[] who is in it, and the saved build each is to wear, if any
 function store.save_party(name, members)
     local refusal = store.party_refusal(name, members) or store.party_problem(members)
-    assert(not refusal, refusal)
+    assert(not refusal, refusal and problems.throwable(refusal))
     local worn = {}
     for _, member in ipairs(members) do
         if not member.build then
@@ -264,7 +269,7 @@ end
 ---@param members PartyMember[] each with the name of the build they are to wear
 function store.update_party(party, members)
     local problem = store.party_problem(members)
-    assert(not problem, problem)
+    assert(not problem, problem and problems.throwable(problem))
     local held, kept = {}, 0
     for _, member in ipairs(parties.members(party.path)) do
         held[member.character] = member.build

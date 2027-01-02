@@ -54,7 +54,12 @@ def _apply(lua: LuaRuntime, loadout: str) -> None:
 
 
 def _validate(lua: LuaRuntime, loadout: str, character: str = "Lune") -> str:
-    return str(lua.eval(f'table.concat(validate("{character}", {loadout}), "; ")'))
+    found = f'validate("{character}", {loadout})'
+    return str(lua.eval(f'table.concat(require("problems").describe_all({found}), "; ")'))
+
+
+def _problems(lua: LuaRuntime, found: str) -> list[dict[str, object]]:
+    return list(json.loads(str(lua.eval(f'require("vendor.json").encode({found})'))))
 
 
 def _read(lua: LuaRuntime, part: str) -> str:
@@ -973,3 +978,54 @@ def test_a_problem_gives_the_name_on_screen_then_the_one_a_file_uses(
 ) -> None:
     lua.execute(f'sciel_worn.pictos[0] = "Dodge"; display_names["{thing}"] = "{shown}"')
     assert problem in _validate(lua, loadout)
+
+
+def _about(kind: str, **fields: object) -> dict[str, object]:
+    return {"kind": kind, "character": "Lune"} | fields
+
+
+@pytest.mark.parametrize(
+    ("loadout", "problem"),
+    [
+        (
+            _loadout(weapon="Nothing"),
+            _about("not_owned", equippable={"type": "weapon", "id": "Nothing"}),
+        ),
+        (
+            _loadout(pictos=["Dodge"]),
+            _about("worn", equippable={"type": "picto", "id": "Dodge"}, wearers=["Sciel"]),
+        ),
+        (
+            _loadout(pictos=["a", "b", "c", "d"]),
+            _about("too_many", list="pictos", count=4, limit=3),
+        ),
+    ],
+    ids=["a thing", "a worn Picto", "a count"],
+)
+def test_validate_says_what_is_wrong_and_what_with(
+    lua: LuaRuntime, loadout: str, problem: dict[str, object]
+) -> None:
+    lua.execute('sciel_worn.pictos[0] = "Dodge"')
+    assert problem in _problems(lua, f'validate("Lune", {loadout})')
+
+
+def _party_problems(lua: LuaRuntime, loadout: str) -> list[dict[str, object]]:
+    members = ", ".join(
+        f'{{ character = "{character}", loadout = {loadout} }}' for character in ("Lune", "Sciel")
+    )
+    return _problems(lua, f'require("parties").problems({{ {members} }})')
+
+
+def test_a_party_marks_whose_loadout_a_problem_is_with(lua: LuaRuntime) -> None:
+    problems = _party_problems(lua, _loadout(weapon="Nothing"))
+    problem = _about("not_owned", equippable={"type": "weapon", "id": "Nothing"}, in_party=True)
+    assert problem in problems
+
+
+def test_a_party_names_both_who_want_one_picto(lua: LuaRuntime) -> None:
+    problems = _party_problems(lua, _loadout(pictos=["Fresh"]))
+    assert {
+        "kind": "wanted_twice",
+        "equippable": {"type": "picto", "id": "Fresh"},
+        "wearers": ["Lune", "Sciel"],
+    } in problems
