@@ -188,6 +188,26 @@ function skills.mask_wheel()
     return masks
 end
 
+--- One of the character's skills, learned or still on their tree.
+---@param data CharacterData
+---@param id string its internal name, in any case
+---@return Skill? skill nil if it is neither
+function skills.find(data, id)
+    local key = id:lower()
+    local found = game.collect_skills(game.find_skill_system(data))[key]
+    if found or not data.SkillGraph:IsValid() then
+        return found
+    end
+    data.SkillGraph.Nodes:ForEach(function(_, element)
+        local node = game.unwrap(element) --[[@as SkillNodeEntry]]
+        local skill = (node[NODE] --[[@as SkillNode]])[NODE_SKILL] --[[@as Skill]]
+        if skill.NameID:ToString():lower() == key then
+            found = skill
+        end
+    end)
+    return found
+end
+
 ---@param node SkillNode one node of a skill tree
 ---@param learnt table<string, Skill> from game.collect_skills
 ---@param held table<string, Stack> from game.collect_stacks

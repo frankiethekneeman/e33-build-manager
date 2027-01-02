@@ -123,6 +123,10 @@
 ---@class RowHandle
 ---@field RowName FName
 
+--- The game's table of every item, keyed by internal name.
+---@class ItemTable: UObject
+---@field FindRow fun(self: ItemTable, name: string): ItemStaticData?
+
 ---@class PassiveTable: UObject
 ---@field FindRow fun(self: PassiveTable, name: string): PassiveRow
 

@@ -8,6 +8,7 @@ local folder = require("folder")
 local offered = require("offered")
 local parties = require("parties")
 local release = require("release")
+local names = require("names")
 
 -- Windows will not give a file these names.
 local RESERVED = { "^con$", "^prn$", "^aux$", "^nul$", "^com%d$", "^lpt%d$" }
@@ -25,7 +26,7 @@ function store.refusal(character, name)
         if build.name == name then
             local holder = build.shared and "There is already a shared build"
                 or character .. " already has a build"
-            return string.format('%s called "%s"', holder, name)
+            return holder .. " called " .. names.quoted(name)
         end
     end
     return nil
@@ -41,7 +42,7 @@ function store.party_refusal(name, members)
         return "A party build needs a name"
     end
     if parties.taken(name) then
-        return string.format('There is already a party build called "%s"', name)
+        return "There is already a party build called " .. names.quoted(name)
     end
     for _, member in ipairs(members) do
         local reason = not member.build and store.refusal(member.character, name)

@@ -11,6 +11,7 @@ local store = require("store")
 local parties = require("parties")
 local catalog = require("catalog")
 local settings = require("settings")
+local names = require("names")
 
 local OVERVIEW = "WBP_GM_CharacterOverview_C"
 -- Frames for the game to finish moving focus before it is moved back.
@@ -598,7 +599,7 @@ end
 ---@return string title
 ---@return string question
 local function word_delete(character, build)
-    local question = 'Delete "' .. build.name .. '"'
+    local question = "Delete " .. names.quoted(build.name)
     if character then
         -- A build in Everyone is one file, so it goes from every character's list.
         return "Delete build", question .. (build.shared and " for every character" or "") .. "?"
@@ -613,15 +614,15 @@ local function word_delete(character, build)
     end
     question = question .. "?"
     if #whose > 0 then
-        local names = table.remove(whose)
+        local listed = table.remove(whose)
         if #whose > 0 then
-            names = table.concat(whose, ", ") .. " and " .. names
+            listed = table.concat(whose, ", ") .. " and " .. listed
         end
         question = string.format(
-            '%s This also deletes each character\'s own build called "%s": %s.',
+            "%s This also deletes each character's own build called %s: %s.",
             question,
-            build.name,
-            names
+            names.quoted(build.name),
+            listed
         )
     end
     return "Delete party build", question

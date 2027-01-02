@@ -164,17 +164,21 @@ A build that cannot be worn in full is not offered. **Failed Loads** names the f
 every reason. A party build there can still be opened with **Edit**, to change what it asks
 for or delete it, as long as its file is well formed.
 
+A weapon, Picto or skill is named as the game shows it, in quotes, then in brackets by the
+name the file has to use: `“Energising Start IV” (InitialAp+1D)`. One the game has no name
+for is quoted as it was written.
+
 ### What you have
 
 | It says | Meaning |
 | --- | --- |
-| `weapon X is not owned`, `Picto X is not owned` | You do not have it, or the name is wrong |
+| `Weapon X is not owned`, `Picto X is not owned` | You do not have it, or the name is wrong |
 | `X is not a weapon this character can use` | It is another character's kind of weapon |
 | `X is not a Picto` | It is something else, listed under `pictos` |
 | `Picto X is worn by Y` | Take it off Y, or use a party build that dresses both |
 | `Picto X is not mastered, so it is not available as a Lumina` | Master it, or wear it as a Picto |
-| `the Luminas cost N and there are M points` | Remove some, or raise the character's points |
-| `skill X is not learned` | Learn it, or the name is wrong |
+| `The Luminas cost N and there are M points` | Remove some, or raise the character's points |
+| `Skill X is not learned` | Learn it, or the name is wrong |
 | `X is a Gradient Attack and takes no skill slot` | Remove it from `skills` |
 
 ### What the file says
@@ -182,11 +186,11 @@ for or delete it, as long as its file is well formed.
 | It says | Meaning |
 | --- | --- |
 | `X is listed twice in Y` | Remove the repeat |
-| `there are N pictos and room for 3` (or `skills` and 6) | Remove the extra ones |
+| `There are N Pictos and room for 3` (or `skills` and 6) | Remove the extra ones |
 | `X is both a Picto and a Lumina` | Keep it in one list |
-| `the build file needs ...` | That field is missing or the wrong kind |
-| `a X build is in the Y folder` | Move the file, or fix `character` |
-| `a build in the Everyone folder names no character` | Remove `character` |
+| `The build file needs ...` | That field is missing or the wrong kind |
+| `A X build is in the Y folder` | Move the file, or fix `character` |
+| `A build in the Everyone folder names no character` | Remove `character` |
 | `X was not found` | You have no character of that name |
 | Anything ending `at line N col M` | The JSON is broken there, often by a missing or extra comma |
 
@@ -198,8 +202,8 @@ A reason that starts with a character's name is about that character's build.
 | --- | --- |
 | `X has no build called Y` | Check the build's `name`, not its file name |
 | `X has more than one build called Y` | Rename one |
-| `you have no character called X` | Check the spelling |
+| `You have no character called X` | Check the spelling |
 | `Picto X is wanted by A and B` | Only one character can wear a Picto |
-| `a party file needs ...` | `name`, or `builds`, is missing or the wrong kind |
-| `a party file has builds or everyone, not both` | Remove one |
-| `builds pairs a character with a build's name`, `everyone is given a build's name` | The value must be a name in quotes |
+| `A party file needs ...` | `name`, or `builds`, is missing or the wrong kind |
+| `A party file has builds or everyone, not both` | Remove one |
+| `Builds pairs a character with a build's name`, `Everyone is given a build's name` | The value must be a name in quotes |
