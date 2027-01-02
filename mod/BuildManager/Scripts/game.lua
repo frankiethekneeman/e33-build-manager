@@ -1,5 +1,7 @@
 -- Lookups into the running game, shared by validate and apply.
 
+local lookaside = require("lookaside")
+
 local game = {}
 
 local TAG = "[BuildManager] "
@@ -171,7 +173,10 @@ end
 --- Where the game keeps what the whole party shares.
 ---@return GameInstance
 local function find_instance()
-    return FindFirstOf("BP_jRPG_GI_Custom_C") --[[@as GameInstance]]
+    -- Looking for it goes through the game's objects, and much is looked up through it.
+    return lookaside.remember("instance", function()
+        return FindFirstOf("BP_jRPG_GI_Custom_C") --[[@as GameInstance]]
+    end)
 end
 
 --- What upgrades weapons, and knows what that takes.

@@ -5,6 +5,7 @@
 local game = require("game")
 local json = require("vendor.json")
 local folder = require("folder")
+local lookaside = require("lookaside")
 local offered = require("offered")
 local parties = require("parties")
 local release = require("release")
@@ -146,6 +147,7 @@ local function write(path, text)
     local file = assert(io.open(path, "w"), "cannot write " .. path)
     assert(file:write(text))
     assert(file:close())
+    lookaside.forget()
 end
 
 --- Writes a file in a folder of Builds, named after the build but never over another.
@@ -290,6 +292,7 @@ end
 ---@param path string a build file's full path
 function store.delete(path)
     assert(os.remove(path))
+    lookaside.forget()
     game.log("deleted " .. path:match("[^\\/]+[\\/][^\\/]+$"))
 end
 

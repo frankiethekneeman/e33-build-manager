@@ -6,6 +6,7 @@
 -- It is data only: nothing in it is ever run.
 
 local json = require("vendor.json")
+local lookaside = require("lookaside")
 
 local LISTS = { "pictos", "luminas", "skills" }
 
@@ -18,6 +19,15 @@ local function read_text(path)
     local text = file:read("a")
     file:close()
     return text
+end
+
+--- Unchecked: a build file's JSON, which the caller checks.
+---@param path string
+---@return any build it is an error if the file cannot be read as JSON
+local function decode(path)
+    return lookaside.remember(path, function()
+        return json.decode(read_text(path))
+    end)
 end
 
 --- Unchecked: this is the check.
@@ -50,9 +60,7 @@ end
 ---@param path string
 ---@return string? name nil if the file cannot be read, or gives none
 function load_build.name(path)
-    local read, build = pcall(function()
-        return json.decode(read_text(path))
-    end)
+    local read, build = pcall(decode, path)
     if read and type(build) == "table" and type(build.name) == "string" then
         return build.name
     end
@@ -66,10 +74,10 @@ end
 ---@return Loadout loadout
 ---@return string name
 function load_build.read(path)
-    local build = require_type(json.decode(read_text(path)), "table", "to be an object")
+    local build = require_type(decode(path), "table", "to be an object")
     local name = require_type(build.name, "string", "a name")
-    local folder = path:match("([^\\/]+)[\\/][^\\/]+$")
-    local shared = folder == load_build.EVERYONE
+    local parent = path:match("([^\\/]+)[\\/][^\\/]+$")
+    local shared = parent == load_build.EVERYONE
     if shared then
         assert(build.character == nil, "a build in the Everyone folder names no character")
     else
@@ -84,7 +92,7 @@ function load_build.read(path)
     end
     if not shared then
         local character = build.character
-        assert(folder == character, "a " .. character .. " build is in the " .. tostring(folder) .. " folder")
+        assert(parent == character, "a " .. character .. " build is in the " .. tostring(parent) .. " folder")
     end
     return build.character, loadout, name
 end

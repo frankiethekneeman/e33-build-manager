@@ -965,3 +965,102 @@ def test_a_party_problem_gives_the_name_on_screen_then_the_one_a_file_uses(
     lua.execute(f'display_names["{thing}"] = "{shown}"')
     _open(lua, mod)
     assert problem in str(lua.eval('table.concat(lines, "\\n")'))
+
+
+def _count_disk_work(lua: LuaRuntime) -> None:
+    """Count the looks at the game's folders, and the opens of each file, from here on."""
+    lua.execute("""
+        looks, opened = 0, {}
+        local look, open = IterateGameDirectories, io.open
+        IterateGameDirectories = function()
+            looks = looks + 1
+            return look()
+        end
+        io.open = function(path, mode)
+            opened[path] = (opened[path] or 0) + 1
+            return open(path, mode)
+        end
+    """)
+
+
+def _count_searches(lua: LuaRuntime) -> None:
+    """Count the searches for the game's instance from here on."""
+    lua.execute("""
+        searches = 0
+        local find = FindFirstOf
+        FindFirstOf = function(class)
+            if class == "BP_jRPG_GI_Custom_C" then
+                searches = searches + 1
+            end
+            return find(class)
+        end
+    """)
+
+
+def _on_the_party_screen(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    again = {"name": "Rematch", "builds": {"Lune": "Boss", "Sciel": "Boss"}}
+    (mod / "Builds/Party/again.json").write_text(json.dumps(again))
+    _start(lua, mod)
+    lua.execute("show_party()")
+
+
+def test_opening_the_party_builds_looks_at_the_game_folders_once(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _on_the_party_screen(lua, mod)
+    _count_disk_work(lua)
+    lua.execute('click("Party Builds")')
+    assert lua.eval("looks") == 1
+
+
+def test_opening_the_party_builds_reads_a_build_two_of_them_use_once(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _on_the_party_screen(lua, mod)
+    _count_disk_work(lua)
+    lua.execute('click("Party Builds")')
+    builds = [mod / "Builds/Lune/a.json", mod / "Builds/Sciel/a.json"]
+    assert [lua.eval(f"opened[ [[{build}]] ]") for build in builds] == [1, 1]
+
+
+def test_opening_the_party_builds_searches_for_the_game_instance_once(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _on_the_party_screen(lua, mod)
+    _count_searches(lua)
+    lua.execute('click("Party Builds")')
+    assert lua.eval("searches") == 1
+
+
+def test_a_window_further_into_the_builds_screen_looks_nothing_up_again(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _swap(mod)
+    _compose(lua, mod)
+    _count_disk_work(lua)
+    lua.execute('click("Lune: Current")')
+    assert lua.eval("looks") == 0
+
+
+@pytest.mark.parametrize("leave", ['click("Back")', "leave_party()", 'click("Party Builds")'])
+def test_nothing_is_kept_once_the_builds_screen_is_left(
+    lua: LuaRuntime, mod: Path, leave: str
+) -> None:
+    _swap(mod)
+    _open(lua, mod)
+    lua.execute(leave)
+    _count_disk_work(lua)
+    lua.execute('folder = require("folder"); folder.list("Party"); folder.list("Party")')
+    assert lua.eval("looks") == 2
+
+
+def test_a_press_that_opens_no_builds_screen_keeps_nothing(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    _start(lua, mod)
+    lua.execute("show_party()")
+    (mod / "settings.json").write_text('{"partyBuilds": false}')
+    lua.execute('click("Party Builds")')
+    _count_disk_work(lua)
+    lua.execute('folder = require("folder"); folder.list("Party"); folder.list("Party")')
+    assert lua.eval("looks") == 2
