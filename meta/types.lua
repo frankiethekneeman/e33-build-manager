@@ -24,7 +24,7 @@
 ---| "listed_twice"
 ---| "too_many"
 ---| "worn"
----| "wanted_twice"
+---| "wanted_by_several"
 ---| "not_learned"
 ---| "gradient"
 ---| "picto_and_lumina"
@@ -48,7 +48,7 @@
 ---@field character string? whose loadout or build it is with, by internal name
 ---@field in_party boolean? one of several being dressed, so the words have to say whose
 ---@field equippable Equippable? the one the problem is about
----@field wearers string[]? who wears it, or both who want it
+---@field wearers string[]? who wears it, or all who want it
 ---@field list "pictos"|"skills"|nil the list with too many in it
 ---@field count integer? how many are listed, or what they cost
 ---@field limit integer? how many there is room for, or points to spend

@@ -12,7 +12,7 @@ _FOLDER = _ROOT / "tests/fixtures/Lune"
 # The parts of the real game that these builds name.
 _WORLD = """
 owned = { "Coralim", "Jarum", "AutoShell", "CounterUpdragdeA", "InitialAp+1D", "Dodger",
-          "ProtectingHeal" }
+          "ProtectingHeal", "Scythe" }
 foreign = { Jarum = true }
 pictos_by_id = { AutoShell = true, CounterUpdragdeA = true, ["InitialAp+1D"] = true,
                  Dodger = true, ProtectingHeal = true }
@@ -55,12 +55,13 @@ def lua() -> LuaRuntime:
     runtime.execute((_ROOT / "tests/fake_ue4ss.lua").read_text())
     runtime.execute(_WORLD)
     runtime.execute(f"load_build = dofile([[{_MOD / 'Scripts/load.lua'}]]).read")
-    runtime.execute(f"validate = dofile([[{_MOD / 'Scripts/validate.lua'}]])")
     runtime.execute(
         "function refusals(path)"
         " local ok, character, loadout = pcall(load_build, path)"
         " if not ok then return character end"
-        " local found = validate(character, loadout)"
+        " local equipped = require('equipped')"
+        " local changes = { { character = character, loadout = loadout } }"
+        " local found = equipped.problems(equipped.read(), changes)"
         " return table.concat(require('problems').describe_all(found), '; ') end"
     )
     return runtime

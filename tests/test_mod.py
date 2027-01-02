@@ -53,8 +53,14 @@ def _apply(lua: LuaRuntime, loadout: str) -> None:
     lua.execute(f'apply("Lune", {loadout})')
 
 
+def _change(loadout: str, character: str = "Lune") -> str:
+    """Write the Lua asking what stops the character being put in the loadout."""
+    changes = f'{{ {{ character = "{character}", loadout = {loadout} }} }}'
+    return f'require("equipped").problems(require("equipped").read(), {changes})'
+
+
 def _validate(lua: LuaRuntime, loadout: str, character: str = "Lune") -> str:
-    found = f'validate("{character}", {loadout})'
+    found = _change(loadout, character)
     return str(lua.eval(f'table.concat(require("problems").describe_all({found}), "; ")'))
 
 
@@ -128,6 +134,16 @@ def test_validate_reports_why_a_loadout_cannot_be_applied(
 def test_validate_reports_a_picto_worn_by_someone_else(lua: LuaRuntime) -> None:
     lua.execute('sciel_worn.pictos[0] = "Dodge"')
     assert "Picto “Dodge” is worn by Sciel" in _validate(lua, _loadout(pictos=["Dodge"]))
+
+
+def test_validate_checks_those_not_changing_too_and_says_whose(lua: LuaRuntime) -> None:
+    lua.execute('sciel_worn.weapon = "Nothing"')
+    assert _validate(lua, _loadout()) == "Sciel: Weapon “Nothing” is not owned"
+
+
+def test_validate_judges_a_change_and_not_what_it_replaces(lua: LuaRuntime) -> None:
+    lua.execute('weapon = "Nothing"')
+    assert not _validate(lua, _loadout())
 
 
 def test_validate_reports_every_problem_at_once(lua: LuaRuntime) -> None:
@@ -1006,14 +1022,106 @@ def test_validate_says_what_is_wrong_and_what_with(
     lua: LuaRuntime, loadout: str, problem: dict[str, object]
 ) -> None:
     lua.execute('sciel_worn.pictos[0] = "Dodge"')
-    assert problem in _problems(lua, f'validate("Lune", {loadout})')
+    assert problem in _problems(lua, _change(loadout))
+
+
+def test_validate_judges_by_the_progress_it_is_handed_and_not_by_the_game(
+    lua: LuaRuntime,
+) -> None:
+    # The game holds Dodge, and the progress handed over does not.
+    lua.execute("""
+        progress = require("progress").read()
+        progress.item = function() end
+    """)
+    loadout = '{ pictos = { "Dodge" }, luminas = {}, skills = {} }'
+    found = _problems(lua, f'validate.loadout("Lune", {loadout}, progress)')
+    assert [problem["kind"] for problem in found] == ["not_owned"]
+
+
+def test_judging_a_change_leaves_what_was_read_as_it_was(lua: LuaRuntime) -> None:
+    unread = '{ kind = "unchecked", character = "Sciel", message = "Gone" }'
+    lua.execute(f"base = {{ characters = {{}}, unread = {{ {unread} }} }}")
+    lua.execute('base.progress = require("progress").read()')
+    changes = f'{{ {{ character = "Lune", loadout = {_loadout()} }} }}'
+    lua.execute(f'require("equipped").problems(base, {changes})')
+    assert lua.eval("base.unread[1].in_party") is None
+
+
+def _audit(lua: LuaRuntime) -> str:
+    return str(
+        lua.eval(
+            'table.concat(require("problems").describe_all(require("equipped").audit()), "; ")'
+        )
+    )
+
+
+def test_an_audit_passes_what_everyone_has_on(lua: LuaRuntime) -> None:
+    assert not _audit(lua)
+
+
+def test_an_audit_passes_what_the_mod_itself_put_on(lua: LuaRuntime) -> None:
+    _apply(lua, _loadout())
+    assert not _audit(lua)
+
+
+def test_an_audit_names_whose_loadout_it_refuses(lua: LuaRuntime) -> None:
+    lua.execute('sciel_worn.weapon = "Nothing"')
+    assert _audit(lua) == "Sciel: Weapon “Nothing” is not owned"
+
+
+def test_an_audit_logs_what_it_refuses_as_a_bug(lua: LuaRuntime) -> None:
+    lua.execute('sciel_worn.weapon = "Nothing"; require("equipped").audit()')
+    logged = str(lua.eval('table.concat(lines, "\\n")'))
+    assert "this is a bug" in logged
+    assert "Sciel: Weapon “Nothing” is not owned" in logged
+
+
+def test_an_audit_reports_a_loadout_it_cannot_read(lua: LuaRuntime) -> None:
+    lua.execute('FindAllOf("BP_CharacterData_C")[2].SkillGraphSystem.IsValid = function() end')
+    assert "Could not check" in _audit(lua)
+
+
+def test_opening_a_list_of_builds_audits_what_everyone_has_on(
+    lua: LuaRuntime, scripts: Path
+) -> None:
+    lua.execute('sciel_worn.weapon = "Nothing"')
+    _open(lua, scripts, a="Lunerim")
+    logged = str(lua.eval('table.concat(lines, "\\n")'))
+    assert "this is a bug" in logged
 
 
 def _party_problems(lua: LuaRuntime, loadout: str) -> list[dict[str, object]]:
     members = ", ".join(
         f'{{ character = "{character}", loadout = {loadout} }}' for character in ("Lune", "Sciel")
     )
-    return _problems(lua, f'require("parties").problems({{ {members} }})')
+    found = f'require("parties").problems(require("equipped").read(), {{ {members} }})'
+    return _problems(lua, found)
+
+
+def _wanting(lua: LuaRuntime, *characters: str) -> list[dict[str, object]]:
+    """Ask what stops these characters all wearing the Picto Fresh."""
+    loadout = _loadout(pictos=["Fresh"], luminas=[])
+    members = ", ".join(f'{{ character = "{name}", loadout = {loadout} }}' for name in characters)
+    found = f'require("parties").problems(require("equipped").read(), {{ {members} }})'
+    return _problems(lua, found)
+
+
+def test_a_picto_three_want_is_one_problem_naming_all_of_them(lua: LuaRuntime) -> None:
+    lua.execute('join("Maelle")')
+    assert _wanting(lua, "Lune", "Sciel", "Maelle") == [
+        {
+            "kind": "wanted_by_several",
+            "equippable": {"type": "picto", "id": "Fresh"},
+            "wearers": ["Lune", "Sciel", "Maelle"],
+        }
+    ]
+
+
+def test_a_picto_two_want_and_a_third_wears_names_all_three(lua: LuaRuntime) -> None:
+    lua.execute('join("Maelle"); FindAllOf("BP_CharacterData_C")[3].worn.pictos[0] = "Fresh"')
+    assert [each["wearers"] for each in _wanting(lua, "Lune", "Sciel")] == [
+        ["Lune", "Sciel", "Maelle"]
+    ]
 
 
 def test_a_party_marks_whose_loadout_a_problem_is_with(lua: LuaRuntime) -> None:
@@ -1025,7 +1133,7 @@ def test_a_party_marks_whose_loadout_a_problem_is_with(lua: LuaRuntime) -> None:
 def test_a_party_names_both_who_want_one_picto(lua: LuaRuntime) -> None:
     problems = _party_problems(lua, _loadout(pictos=["Fresh"]))
     assert {
-        "kind": "wanted_twice",
+        "kind": "wanted_by_several",
         "equippable": {"type": "picto", "id": "Fresh"},
         "wearers": ["Lune", "Sciel"],
     } in problems

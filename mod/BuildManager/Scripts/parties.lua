@@ -9,10 +9,13 @@ local json = require("vendor.json")
 local folder = require("folder")
 local load_build = require("load")
 local offered = require("offered")
-local validate = require("validate")
+local equipped = require("equipped")
 local problems = require("problems")
 
 local parties = { FOLDER = "Party" }
+
+-- A loadout with nothing in it to check.
+local NOTHING = { pictos = {}, luminas = {}, skills = {} }
 
 --- One character's part in a party build.
 ---@class PartyMember
@@ -104,45 +107,39 @@ end
 
 --- Every reason the party cannot be dressed. Fills in the loadout of each member who names a
 --- build; one who does not must come with theirs.
+---@param base Equipped
 ---@param members PartyMember[]
 ---@return Problem[] problems empty if it can
-function parties.problems(members)
-    local wrong, dressed, claimed = {}, {}, {}
-    for _, member in ipairs(members) do
-        dressed[member.character] = true
-    end
+function parties.problems(base, members)
+    local wrong, changes = {}, {}
     for _, member in ipairs(members) do
         local found, loadout = pcall(loadout_of, member)
-        if not found then
-            wrong[#wrong + 1] = problems.caught(loadout)
-        else
+        if found then
             member.loadout = loadout
-            -- Every member's Pictos come off first, so they are free to one another.
-            for _, problem in ipairs(validate(member.character, loadout, dressed)) do
-                problem.in_party = true
-                wrong[#wrong + 1] = problem
-            end
-            for _, id in ipairs(loadout.pictos) do
-                if claimed[id] then
-                    wrong[#wrong + 1] = {
-                        kind = "wanted_twice",
-                        equippable = { type = "picto", id = id },
-                        wearers = { claimed[id], member.character },
-                    }
-                end
-                claimed[id] = member.character
-            end
+        else
+            wrong[#wrong + 1] = problems.caught(loadout)
         end
+        -- One who does not exist has been reported already. One with no build to be had is
+        -- still to change, so what they have on now is in nobody's way.
+        if game.find_character(member.character) then
+            changes[#changes + 1] = { character = member.character, loadout = found and loadout or NOTHING }
+        end
+    end
+    for _, problem in ipairs(equipped.problems(base, changes)) do
+        -- One about a single member has to say which.
+        problem.in_party = problem.kind ~= "wanted_by_several" or nil
+        wrong[#wrong + 1] = problem
     end
     return wrong
 end
 
 ---@param path string a party file
+---@param base Equipped
 ---@return string? name nil if the party build cannot be used
 ---@return PartyMember[]|Failure members_or_failure its members, or else what was wrong
-local function read_valid(path)
+local function read_valid(path, base)
     local loaded, name, members = pcall(read, path)
-    local wrong = loaded and parties.problems(members) or { problems.caught(name) }
+    local wrong = loaded and parties.problems(base, members) or { problems.caught(name) }
     if #wrong == 0 then
         return name, members
     end
@@ -158,8 +155,9 @@ end
 ---@return Failure[] failures
 function parties.list()
     local usable, failures = {}, {}
+    local base = equipped.read()
     for _, path in ipairs(folder.list(parties.FOLDER)) do
-        local name, failure = read_valid(path)
+        local name, failure = read_valid(path, base)
         if name then
             usable[#usable + 1] = { name = name, path = path }
         else
@@ -210,7 +208,7 @@ end
 --- anyone is dressed, as one may be moving from a member to another.
 ---@param path string a party file
 function parties.use(path)
-    local name, members = read_valid(path)
+    local name, members = read_valid(path, equipped.read())
     if not name then
         return
     end

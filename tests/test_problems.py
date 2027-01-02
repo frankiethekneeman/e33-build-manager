@@ -22,9 +22,9 @@ _WORDS = {
     "listed_twice": (_LUMINA, "“Nothing” is listed twice in luminas"),
     "too_many": ('list = "pictos", count = 4, limit = 3', "There are 4 Pictos and room for 3"),
     "worn": (f'{_PICTO}, wearers = {{ "Sciel" }}', "Picto “Nothing” is worn by Sciel"),
-    "wanted_twice": (
-        f'{_PICTO}, wearers = {{ "Lune", "Sciel" }}',
-        "Picto “Nothing” is wanted by Lune and Sciel",
+    "wanted_by_several": (
+        f'{_PICTO}, wearers = {{ "Lune", "Sciel", "Maelle" }}',
+        "Picto “Nothing” is wanted by Lune, Sciel and Maelle",
     ),
     "not_learned": (_SKILL, "Skill “Nothing” is not learned"),
     "gradient": (_SKILL, "“Nothing” is a Gradient Attack and takes no skill slot"),
@@ -63,6 +63,11 @@ def test_describe_words_each_kind_of_problem(
 ) -> None:
     fields, words = case
     assert lua.eval(f'problems.describe({{ kind = "{kind}", {fields} }})') == words
+
+
+def test_describe_names_everyone_who_wears_a_thing(lua: LuaRuntime) -> None:
+    problem = f'{{ kind = "worn", {_PICTO}, wearers = {{ "Lune", "Sciel" }} }}'
+    assert lua.eval(f"problems.describe({problem})") == "Picto “Nothing” is worn by Lune and Sciel"
 
 
 def test_describe_says_whose_problem_it_is_for_one_of_a_party(lua: LuaRuntime) -> None:

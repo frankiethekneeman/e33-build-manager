@@ -25,6 +25,20 @@ local function name_equippable(problem)
     return names.item(equippable.id)
 end
 
+---@param characters string[] internal names, at least one
+---@return string names as a message lists them: "A", "A and B" or "A, B and C"
+local function name_all(characters)
+    local shown = {}
+    for position, character in ipairs(characters) do
+        shown[position] = names.character(character)
+    end
+    local last = table.remove(shown)
+    if #shown == 0 then
+        return last
+    end
+    return table.concat(shown, ", ") .. " and " .. last
+end
+
 --- What a player reads for each kind.
 ---@type table<ProblemKind, fun(problem: Problem): string>
 local WORDS = {
@@ -55,17 +69,10 @@ local WORDS = {
         )
     end,
     worn = function(problem)
-        local wearer = assert(problem.wearers)[1]
-        return "Picto " .. name_equippable(problem) .. " is worn by " .. names.character(wearer)
+        return "Picto " .. name_equippable(problem) .. " is worn by " .. name_all(assert(problem.wearers))
     end,
-    wanted_twice = function(problem)
-        local wearers = assert(problem.wearers)
-        return string.format(
-            "Picto %s is wanted by %s and %s",
-            name_equippable(problem),
-            names.character(wearers[1]),
-            names.character(wearers[2])
-        )
+    wanted_by_several = function(problem)
+        return "Picto " .. name_equippable(problem) .. " is wanted by " .. name_all(assert(problem.wearers))
     end,
     not_learned = function(problem)
         return "Skill " .. name_equippable(problem) .. " is not learned"
