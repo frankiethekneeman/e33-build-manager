@@ -165,6 +165,7 @@
 --- Where the game keeps what the whole party shares (BP_jRPG_GI_Custom_C).
 ---@class GameInstance: UObject
 ---@field InventorySystem InventorySystem
+---@field CharactersCollection TMap every character, by internal name
 ---@field SharedPassiveEffectProgression TMap passive's name to its progress
 ---@field CurrentParty TArray of structs
 ---@field Inventory TArray of InventoryEntry
@@ -176,6 +177,7 @@
 ---@class InventoryEntry
 
 ---@class InventorySystem: UObject
+---@field ItemInstances TMap everything held, by internal name, gear among it
 ---@field GetItemInstanceUpgradeCost fun(self: InventorySystem, item: Item, materials: Parameter[]) fills `materials`
 
 ---@class EnumHelpers: UObject

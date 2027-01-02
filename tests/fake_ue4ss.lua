@@ -1090,7 +1090,35 @@ local TOP = 33
 -- What the game says the next upgrade takes, where that is not what its table has.
 next_cost = nil
 
+-- A game map keyed by name, holding what `entries` gives when asked. As in the game, a key
+-- is found in any case of letter, and asking for one that is not there is an error.
+local function name_map(entries)
+    local function search(key)
+        local wanted = key:ToString():lower()
+        for id, value in pairs(entries()) do
+            if id:lower() == wanted then
+                return value
+            end
+        end
+    end
+    return {
+        Contains = function(_, key)
+            return search(key) ~= nil
+        end,
+        Find = function(_, key)
+            return wrap(assert(search(key), "the map has no such key"))
+        end,
+    }
+end
+
 local upgrade_system = {
+    ItemInstances = name_map(function()
+        local held = {}
+        for _, id in ipairs(owned) do
+            held[id] = item(id)
+        end
+        return held
+    end),
     GetItemInstanceUpgradeCost = function(_, item, out)
         if item.CurrentLevel < TOP then
             out[1] = wrap(next_cost or upgrade_price(item.CurrentLevel + 1))
@@ -1113,6 +1141,9 @@ local upgrade_table = {
 
 local instance = {
     InventorySystem = upgrade_system,
+    CharactersCollection = name_map(function()
+        return { Lune = lune, Sciel = sciel }
+    end),
     CurrentParty = array(function()
         local slots_taken = {}
         for i, id in ipairs(active) do
