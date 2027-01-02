@@ -6,6 +6,7 @@
 
 local game = require("game")
 local widgets = require("widgets")
+local lookaside = require("lookaside")
 local builds = require("builds")
 local store = require("store")
 local parties = require("parties")
@@ -68,11 +69,17 @@ local function uncover()
     dismiss(widget)
 end
 
---- Takes down every window of ours.
-local function close()
+--- Takes down every window of ours, for another to be put up in their place.
+local function clear()
     while current do
         uncover()
     end
+end
+
+--- Leaves the builds screen, and with it what was looked up while there.
+local function close()
+    clear()
+    lookaside.close()
 end
 
 ---@alias WindowKind "list"|"name"|"delete"|"party"|"failures"|"compose"|"choose"
@@ -419,7 +426,7 @@ end
 ---@param character string? nil on the party screen
 ---@param action Action the banner's, with the title, failures and total
 local function show_failures(screen, character, action)
-    close()
+    clear()
     local widget, entries = widgets.failures(screen, action.title, action.total, action.failures)
     -- A party build whose file can be read is edited from here.
     local leads, broken = {}, {}
@@ -520,7 +527,7 @@ end
 ---@param party Party? the one being edited
 ---@param failed Action? the Failed Loads banner's, if it is edited from there
 local function show_composer(page, chosen, party, failed)
-    close()
+    clear()
     local roster = game.list_roster()
     local entries, leads, picks = {}, {}, {}
     for position, member in ipairs(roster) do
@@ -581,7 +588,7 @@ local function ask_name(screen, character, picks)
     -- The window needs a character to show, though for a party build it shows nothing of theirs.
     local shown = character or game.list_party()[1]
     local data = assert(game.find_character(shown), shown .. " was not found")
-    close()
+    clear()
     local window = hold("name", character, widgets.name_window(screen))
     window.picks = picks
     local naming = window.widget --[[@as CreateModal]]
@@ -666,7 +673,7 @@ end
 ---@param by_key boolean? whether a key asked for this, whatever the mouse did last
 ---@param composer Window? the party build's window it was asked from
 local function ask_delete(screen, character, build, by_key, composer)
-    close()
+    clear()
     local title, question = word_delete(character, build)
     local window = hold("delete", character, widgets.confirm_window(screen, title, question, "Delete"))
     window.build, window.composer = build, composer
@@ -938,12 +945,14 @@ function menu.window_closed(widget)
         step_back()
         return
     end
-    close()
     -- Closing what is wrong, or a party build, goes back a step, as its own button does.
     if window.kind == "failures" or window.kind == "compose" or (window.kind == "name" and window.picks) then
+        clear()
         ExecuteInGameThreadAfterFrames(SETTLE, function()
             go_back(window)
         end)
+    else
+        close()
     end
 end
 
@@ -967,6 +976,7 @@ function menu.toggle()
     if current then
         return close()
     end
+    lookaside.open()
     local overview, character = find_overview()
     if overview then
         ---@cast character string
@@ -977,6 +987,8 @@ function menu.toggle()
     if page and settings.party_builds() then
         return show_parties(page)
     end
+    -- Nothing was put up, so there is no screen for what was found to last as long as.
+    lookaside.close()
 end
 
 --- Whether a widget is one of our buttons.
@@ -1000,7 +1012,7 @@ function CALLS.back(window)
         step_back()
         return
     end
-    close()
+    clear()
     go_back(window)
 end
 
@@ -1037,7 +1049,7 @@ function CALLS.name(window, screen)
         widgets.toast(window.widget, problems.describe(problem))
     elseif window.party then
         store.update_party(window.party, members)
-        close()
+        clear()
         reopen(nil)
     else
         ask_name(screen, nil, window.picks)
@@ -1075,7 +1087,7 @@ function CALLS.save(window)
     else
         store.save_party(window.name, members_of(window.picks))
     end
-    close()
+    clear()
     reopen(window.character)
 end
 

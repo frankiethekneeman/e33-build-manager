@@ -2,14 +2,19 @@
 
 local FILES = "/Script/BlueprintFileUtils.Default__BlueprintFileUtilsBPLibrary"
 
+local lookaside = require("lookaside")
+
 local folder = {}
 
 --- UE4SS only lists folders inside the game, so the builds live in this mod's own folder.
 ---@return Directory folder the Builds folder, as IterateGameDirectories gives it
 local function builds_root()
-    local binaries = IterateGameDirectories().Game.Binaries
-    -- The Game Pass version keeps its program in a folder of another name.
-    return (binaries.Win64 or binaries.WinGDK).ue4ss.Mods.BuildManager.Builds
+    return lookaside.remember("Builds", function()
+        -- This goes through all of the game's folders, which takes milliseconds.
+        local binaries = IterateGameDirectories().Game.Binaries
+        -- The Game Pass version keeps its program in a folder of another name.
+        return (binaries.Win64 or binaries.WinGDK).ue4ss.Mods.BuildManager.Builds
+    end)
 end
 
 ---@param name string a folder in Builds, which need not exist

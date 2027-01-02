@@ -1465,7 +1465,14 @@ folders = {}
 -- "WinGDK" in the Game Pass version.
 binaries_name = "Win64"
 IterateGameDirectories = function()
-    local mods = { BuildManager = { Builds = folders } }
+    -- The tree is as it stood when asked for, so one that is kept falls behind.
+    local seen = { __absolute_path = folders.__absolute_path }
+    for name, each in pairs(folders) do
+        if name ~= "__absolute_path" then
+            seen[name] = { __files = each.__files }
+        end
+    end
+    local mods = { BuildManager = { Builds = seen } }
     return { Game = { Binaries = { [binaries_name] = { ue4ss = { Mods = mods } } } } }
 end
 

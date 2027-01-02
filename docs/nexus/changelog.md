@@ -12,6 +12,7 @@
 - A party build in **Failed Loads** can be opened with **Edit**, to fix or delete it.
 - What is wrong with a build now names things as the game shows them, in quotes, with the
   name the build file uses in brackets. Every reason starts with a capital.
+- The builds windows open faster, **Party Builds** most of all.
 
 ## 1.2.0
 
