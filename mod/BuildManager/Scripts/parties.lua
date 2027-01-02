@@ -10,6 +10,7 @@ local folder = require("folder")
 local load_build = require("load")
 local offered = require("offered")
 local validate = require("validate")
+local names = require("names")
 
 local parties = { FOLDER = "Party" }
 
@@ -84,8 +85,9 @@ local function find_build(character, name)
             found[#found + 1] = loadout
         end
     end
-    assert(#found > 0, character .. " has no build called " .. name)
-    assert(#found == 1, character .. " has more than one build called " .. name)
+    local called = " build called " .. names.quoted(name)
+    assert(#found > 0, names.character(character) .. " has no" .. called)
+    assert(#found == 1, names.character(character) .. " has more than one" .. called)
     return found[1]
 end
 
@@ -115,12 +117,16 @@ function parties.problems(members)
             member.loadout = loadout
             -- Every member's Pictos come off first, so they are free to one another.
             for _, problem in ipairs(validate(member.character, loadout, dressed)) do
-                problems[#problems + 1] = member.character .. ": " .. problem
+                problems[#problems + 1] = names.character(member.character) .. ": " .. problem
             end
             for _, id in ipairs(loadout.pictos) do
                 if claimed[id] then
-                    problems[#problems + 1] =
-                        string.format("Picto %s is wanted by %s and %s", id, claimed[id], member.character)
+                    problems[#problems + 1] = string.format(
+                        "Picto %s is wanted by %s and %s",
+                        names.item(id),
+                        names.character(claimed[id]),
+                        names.character(member.character)
+                    )
                 end
                 claimed[id] = member.character
             end

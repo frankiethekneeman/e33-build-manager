@@ -35,6 +35,9 @@ local TEXT = "/Game/UI/Widgets/CommonElements/ScalingText/"
 local BODY = "/Game/UI/Resources/Styles/Text/Body/CTS_B2"
 local NOTE_WIDTH = 850
 local NOTE_PADDING = { Left = 20, Top = 0, Right = 0, Bottom = 16 }
+-- A banner stretched across a window has its points stretched too, leaving its name in the
+-- left one. This brings the name in to where the banner's flat edge starts.
+local WIDE_NAME_SHIFT = { X = 60, Y = 0 }
 -- EDescendantScrollDestination
 local TOP = 1
 local TOAST = "/Game/UI/Widgets/CommonElements/ToastNotification/"
@@ -651,6 +654,7 @@ function widgets.failures(owner, title, total, failures)
     local entries = {}
     for index, failure in ipairs(failures) do
         entries[index] = widgets.entry(owner, failure.file)
+        entries[index].PassiveEffectsSetName:SetRenderTranslation(WIDE_NAME_SHIFT)
         scroll:AddChild(entries[index])
         scroll:AddChild(note_under(owner, failure.problems)):SetPadding(NOTE_PADDING)
     end

@@ -370,7 +370,12 @@ local function character(name, worn)
         SkillPointsFromItems = 0,
         CurrentlyUsedSkillPoints = 0,
         CharacterDefinition = {
-            CharacterDisplayName_35_7144B79845CDB4D462F0C786FF9C9111 = text(display_names[name] or name),
+            -- Read when asked for, so a test can rename a character once they are made.
+            CharacterDisplayName_35_7144B79845CDB4D462F0C786FF9C9111 = {
+                ToString = function()
+                    return display_names[name] or name
+                end,
+            },
             [ALLOWED] = {
                 ForEach = function(_, visit)
                     visit(wrap(0))
@@ -796,6 +801,7 @@ local function element()
     local entry = fake_widget("WBP_PassiveEffectsSetElement_C")
     entry.BaseButton = borrowed_button()
     entry.PassiveEffectsSetName = fake_widget("CommonTextBlock")
+    entry.PassiveEffectsSetName.SetRenderTranslation = function() end
     entry.LuminaPointCounter = fake_widget("WBP_GearSetLuminaPointCounter_C")
     entry.LuminaPointCounter.LuminaPointCount = fake_widget("CommonTextBlock")
     entry.parts = { entry.PassiveEffectsSetName, entry.LuminaPointCounter.LuminaPointCount }
@@ -1350,6 +1356,19 @@ StaticFindObject = function(path)
     end
     if path:match("DT_Equipment_ItemQuantityPerWeaponUpgrade$") then
         return upgrade_table
+    end
+    -- The game's table of every item, owned or not: no row for a name it does not have.
+    if path:match("DT_jRPG_Items_Composite$") then
+        return {
+            IsValid = function()
+                return true
+            end,
+            FindRow = function(_, id)
+                if display_names[id] then
+                    return { [DISPLAY_NAME] = text(display_names[id]) }
+                end
+            end,
+        }
     end
     if path:match("DT_CommonUIActionComposite$") then
         return {

@@ -29,12 +29,14 @@ game.GRADIENT = 2
 -- Where the game keeps the enumeration of elements, which skills and weapons both use.
 game.ELEMENT = "/Game/Gameplay/ElementalTypes/EAttackType.EAttackType"
 
---- An error's message, without where in our code it arose.
+--- An error's message as a player is shown it: without where in our code it arose, and
+--- starting with a capital.
 --- Unchecked: whatever was raised, which need not be text.
 ---@param problem any what pcall gave when it failed
 ---@return string
 function game.reason(problem)
-    return (tostring(problem):gsub("^.-%.lua:%d+: ", ""))
+    local message = tostring(problem):gsub("^.-%.lua:%d+: ", "")
+    return (message:gsub("^%l", string.upper))
 end
 
 --- Logs why a file cannot be used.

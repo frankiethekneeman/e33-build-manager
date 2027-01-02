@@ -10,6 +10,8 @@
 - A party build can share its name with the saved builds it uses. Deleting it now deletes
   only the builds of its name that it uses.
 - A party build in **Failed Loads** can be opened with **Edit**, to fix or delete it.
+- What is wrong with a build now names things as the game shows them, in quotes, with the
+  name the build file uses in brackets. Every reason starts with a capital.
 
 ## 1.2.0
 

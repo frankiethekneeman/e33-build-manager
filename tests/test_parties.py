@@ -121,14 +121,14 @@ def test_a_character_the_file_does_not_name_is_left_alone(lua: LuaRuntime, mod: 
         ("junk", "rejected boss.json"),
         ({"builds": {"Lune": "Boss"}}, "needs a name"),
         ({"name": "x", "builds": {}}, "needs builds"),
-        ({"name": "x", "builds": {"Lune": "Gone"}}, "Lune has no build called Gone"),
-        ({"name": "x", "builds": {"Sciel": "Boss"}}, "Sciel has no build called Boss"),
-        ({"name": "x", "builds": {"Nobody": "Boss"}}, "you have no character called Nobody"),
+        ({"name": "x", "builds": {"Lune": "Gone"}}, "Lune has no build called “Gone”"),
+        ({"name": "x", "builds": {"Sciel": "Boss"}}, "Sciel has no build called “Boss”"),
+        ({"name": "x", "builds": {"Nobody": "Boss"}}, "You have no character called Nobody"),
         (
             {"name": "x", "builds": {"Lune": "Boss", "Maelle": "Boss"}},
-            "you have no character called Maelle",
+            "You have no character called Maelle",
         ),
-        ({"name": "x", "builds": {"Lune": "Boss"}}, "Picto Dodge is worn by Sciel"),
+        ({"name": "x", "builds": {"Lune": "Boss"}}, "Picto “Dodge” is worn by Sciel"),
     ],
     ids=["junk", "no name", "no builds", "no such build", "no folder", "nobody", "absent", "worn"],
 )
@@ -148,7 +148,8 @@ def test_two_members_cannot_want_the_same_picto(lua: LuaRuntime, mod: Path) -> N
     _build(mod, "Sciel", weapon="Scythe", pictos=["Fresh"])
     _party(mod)
     _open(lua, mod)
-    assert "Picto Fresh is wanted by Lune and Sciel" in str(lua.eval('table.concat(lines, "\\n")'))
+    logged = str(lua.eval('table.concat(lines, "\\n")'))
+    assert "Picto “Fresh” is wanted by Lune and Sciel" in logged
 
 
 def test_a_broken_build_still_keeps_its_name_from_a_shared_one(lua: LuaRuntime, mod: Path) -> None:
@@ -167,7 +168,7 @@ def test_two_builds_of_the_same_name_are_refused(lua: LuaRuntime, mod: Path) -> 
     _swap(mod)
     _build(mod, "Lune", weapon="Potierim", pictos=[], stem="b")
     _open(lua, mod)
-    assert "more than one build called Boss" in str(lua.eval('table.concat(lines, "\\n")'))
+    assert "more than one build called “Boss”" in str(lua.eval('table.concat(lines, "\\n")'))
 
 
 def test_nothing_changes_if_a_build_went_bad_while_the_list_was_up(
@@ -204,7 +205,7 @@ def test_failed_party_builds_show_why(lua: LuaRuntime, mod: Path) -> None:
     lua.execute('click("Failed Loads (1)"); frames()')
     shown = str(lua.eval("popup_text()"))
     assert "Party Failed Loads" in shown
-    assert "bad.json\nLune has no build called Gone" in shown
+    assert "bad.json\nLune has no build called “Gone”" in shown
     lua.execute('click("Back"); frames()')
     assert "Big fight" in str(lua.eval("popup_text()"))
 
@@ -318,9 +319,9 @@ def test_a_new_party_build_is_offered_a_name_nobody_uses(empty: LuaRuntime, mod:
 @pytest.mark.parametrize(
     ("name", "reason"),
     [
-        ("Mine", 'Sciel already has a build called "Mine"'),
-        ("Ours", 'There is already a shared build called "Ours"'),
-        ("Big fight", 'There is already a party build called "Big fight"'),
+        ("Mine", "Sciel already has a build called “Mine”"),
+        ("Ours", "There is already a shared build called “Ours”"),
+        ("Big fight", "There is already a party build called “Big fight”"),
         ("  ", "A party build needs a name"),
     ],
     ids=["a character's", "shared", "party", "blank"],
@@ -357,8 +358,8 @@ def _delete_party(lua: LuaRuntime, mod: Path) -> None:
 def test_deleting_a_party_build_warns_whose_builds_go_with_it(lua: LuaRuntime, mod: Path) -> None:
     _delete_party(lua, mod)
     assert lua.eval("popup_text()") == (
-        'Delete party build\nDelete "Boss"? This also deletes each character\'s own build '
-        'called "Boss": Sciel and Lune.\nDelete'
+        "Delete party build\nDelete “Boss”? This also deletes each character's own build "
+        "called “Boss”: Sciel and Lune.\nDelete"
     )
 
 
@@ -511,8 +512,8 @@ def test_a_party_build_with_nobody_in_it_is_refused(empty: LuaRuntime, mod: Path
 @pytest.mark.parametrize(
     ("sciel", "reason"),
     [
-        ("Current", "Picto Dodge is wanted by Sciel and Lune"),
-        ("Not in this party build", "Lune: Picto Dodge is worn by Sciel"),
+        ("Current", "Picto “Dodge” is wanted by Sciel and Lune"),
+        ("Not in this party build", "Lune: Picto “Dodge” is worn by Sciel"),
     ],
     ids=["both want it", "worn by one left out"],
 )
@@ -904,7 +905,7 @@ def test_fixing_a_failed_party_build_lists_it(empty: LuaRuntime, mod: Path) -> N
 def test_saving_a_failed_party_build_as_it_is_says_why_not(empty: LuaRuntime, mod: Path) -> None:
     _edit_failed(empty, mod)
     empty.execute('click("Save")')
-    assert empty.eval("toasts[#toasts]") == "Lune has no build called Gone"
+    assert empty.eval("toasts[#toasts]") == "Lune has no build called “Gone”"
 
 
 @pytest.mark.parametrize(
@@ -936,3 +937,31 @@ def test_failed_loads_shows_the_key_that_edits(empty: LuaRuntime, mod: Path) -> 
     _failed(empty, mod)
     empty.execute("navigating = true; binds.DOWN_ARROW(); frames()")
     assert empty.eval("shows(delete_prompt)") == "E"
+
+
+@pytest.mark.parametrize(
+    ("named", "builds", "problem"),
+    [
+        (
+            ("Fresh", "New Leaf"),
+            {"Lune": "Boss", "Sciel": "Boss"},
+            "Picto “New Leaf” (Fresh) is wanted by Lune and Sciel",
+        ),
+        (
+            ("Lune", "Lune the Wise"),
+            {"Lune": "Gone"},
+            "Lune the Wise (Lune) has no build called “Gone”",
+        ),
+    ],
+    ids=["a Picto two want", "a character missing a build"],
+)
+def test_a_party_problem_gives_the_name_on_screen_then_the_one_a_file_uses(
+    lua: LuaRuntime, mod: Path, named: tuple[str, str], builds: object, problem: str
+) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=["Fresh"])
+    _build(mod, "Sciel", weapon="Scythe", pictos=["Fresh"])
+    _party(mod, {"name": "x", "builds": builds})
+    thing, shown = named
+    lua.execute(f'display_names["{thing}"] = "{shown}"')
+    _open(lua, mod)
+    assert problem in str(lua.eval('table.concat(lines, "\\n")'))

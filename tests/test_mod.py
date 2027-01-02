@@ -100,16 +100,16 @@ def test_validate_accepts_a_loadout_the_character_can_wear(lua: LuaRuntime) -> N
 @pytest.mark.parametrize(
     ("loadout", "problem"),
     [
-        (_loadout(weapon="Nothing"), "weapon Nothing is not owned"),
-        (_loadout(weapon="OthersSword"), "OthersSword is not a weapon this character can use"),
-        (_loadout(weapon="Dodge"), "Dodge is not a weapon this character can use"),
-        (_loadout(pictos=["Nothing"]), "Picto Nothing is not owned"),
-        (_loadout(pictos=["Lunerim"]), "Lunerim is not a Picto"),
-        (_loadout(skills=["Mayhem"]), "skill Mayhem is not learned"),
-        (_loadout(skills=["Tremor"]), "Tremor is a Gradient Attack"),
-        (_loadout(skills=["IceGust", "IceGust"]), "IceGust is listed twice in skills"),
+        (_loadout(weapon="Nothing"), "Weapon “Nothing” is not owned"),
+        (_loadout(weapon="OthersSword"), "“OthersSword” is not a weapon this character can use"),
+        (_loadout(weapon="Dodge"), "“Dodge” is not a weapon this character can use"),
+        (_loadout(pictos=["Nothing"]), "Picto “Nothing” is not owned"),
+        (_loadout(pictos=["Lunerim"]), "“Lunerim” is not a Picto"),
+        (_loadout(skills=["Mayhem"]), "Skill “Mayhem” is not learned"),
+        (_loadout(skills=["Tremor"]), "“Tremor” is a Gradient Attack"),
+        (_loadout(skills=["IceGust", "IceGust"]), "“IceGust” is listed twice in skills"),
         (_loadout(skills=list("abcdefg")), "7 skills and room for 6"),
-        (_loadout(luminas=["Fresh"]), "Fresh is not mastered"),
+        (_loadout(luminas=["Fresh"]), "Picto “Fresh” is not mastered"),
         (_loadout(pictos=["AutoShell"], luminas=["AutoShell"]), "both a Picto and a Lumina"),
         (_loadout(luminas=["AutoShell", "Big"]), "cost 19 and there are 10"),
     ],
@@ -122,7 +122,7 @@ def test_validate_reports_why_a_loadout_cannot_be_applied(
 
 def test_validate_reports_a_picto_worn_by_someone_else(lua: LuaRuntime) -> None:
     lua.execute('sciel_worn.pictos[0] = "Dodge"')
-    assert "Dodge is worn by Sciel" in _validate(lua, _loadout(pictos=["Dodge"]))
+    assert "Picto “Dodge” is worn by Sciel" in _validate(lua, _loadout(pictos=["Dodge"]))
 
 
 def test_validate_reports_every_problem_at_once(lua: LuaRuntime) -> None:
@@ -136,7 +136,7 @@ def test_validate_reports_an_unknown_character(lua: LuaRuntime) -> None:
 
 def test_validate_fails_closed_when_a_check_cannot_run(lua: LuaRuntime) -> None:
     lua.execute("StaticFindObject = nil")
-    assert "could not check" in _validate(lua, _loadout())
+    assert "Could not check" in _validate(lua, _loadout())
 
 
 def _fill(lua: LuaRuntime, scripts: Path, **files: str | None) -> None:
@@ -478,8 +478,8 @@ def test_an_unusable_name_is_put_back(lua: LuaRuntime, scripts: Path, name: str)
 @pytest.mark.parametrize(
     ("name", "reason"),
     [
-        ("a", 'Lune already has a build called "a"'),
-        ("Ours", 'There is already a shared build called "Ours"'),
+        ("a", "Lune already has a build called “a”"),
+        ("Ours", "There is already a shared build called “Ours”"),
         ("  ", "A build needs a name"),
     ],
     ids=["taken", "shared", "blank"],
@@ -553,7 +553,7 @@ def test_delete_asks_about_the_highlighted_build(
     lua: LuaRuntime, scripts: Path, point: str, name: str
 ) -> None:
     _delete(lua, scripts, point)
-    assert _popup(lua) == f'Delete build\nDelete "{name}"?\nDelete'
+    assert _popup(lua) == f"Delete build\nDelete “{name}”?\nDelete"
     # As the game asks before deleting a Lumina set.
     assert lua.eval("open_window.kind") == 2
     assert lua.eval("open_window.hold") is True
@@ -595,7 +595,7 @@ def test_delete_with_nothing_highlighted_asks_which(lua: LuaRuntime, scripts: Pa
     _delete(lua, scripts, "focused = nil")
     assert "Delete which build?" in _popup(lua)
     lua.execute('click("b")')
-    assert 'Delete "b"?' in _popup(lua)
+    assert "Delete “b”?" in _popup(lua)
     assert _read(lua, "weapon") == "Potierim"
 
 
@@ -661,7 +661,7 @@ def test_no_list_is_opened_over_someone_else_after_a_delete(lua: LuaRuntime, scr
 def test_a_right_click_on_a_build_asks_to_delete_it(lua: LuaRuntime, scripts: Path) -> None:
     _open(lua, scripts, a="Lunerim", b="Lunerim")
     lua.execute("hovered = buttons[2]; binds.RIGHT_MOUSE_BUTTON()")
-    assert 'Delete "b"?' in _popup(lua)
+    assert "Delete “b”?" in _popup(lua)
     assert sorted(_builds(scripts)) == ["a.json", "b.json"]
 
 
@@ -783,7 +783,7 @@ def test_failed_loads_shows_each_file_and_why(lua: LuaRuntime, scripts: Path) ->
     lua.execute('click("Failed Loads (2)"); frames()')
     shown = _popup(lua)
     assert "Lune Failed Loads" in shown
-    assert "bad.json\nweapon Nothing is not owned" in shown
+    assert "bad.json\nWeapon “Nothing” is not owned" in shown
     assert "junk.json" in shown
     assert ".lua:" not in shown
 
@@ -861,7 +861,7 @@ def test_deleting_everyones_build_says_who_loses_it(lua: LuaRuntime, scripts: Pa
     folder = _share(lua, scripts)
     _open(lua, scripts)
     lua.execute('hovered = buttons[1]; click("Delete")')
-    assert 'Delete "Empty" for every character?' in _popup(lua)
+    assert "Delete “Empty” for every character?" in _popup(lua)
     lua.execute('click("Hold")')
     assert not list(folder.iterdir())
 
@@ -908,3 +908,68 @@ def test_a_characters_failed_loads_offers_no_edit(lua: LuaRuntime, scripts: Path
     _open(lua, scripts, bad="Nothing")
     lua.execute('click("Failed Loads (1)"); frames()')
     assert "Edit" not in _popup(lua).split("\n")
+
+
+@pytest.mark.parametrize(
+    ("thing", "shown", "loadout", "problem"),
+    [
+        (
+            "Nothing",
+            "Blunt Blade",
+            _loadout(weapon="Nothing"),
+            "Weapon “Blunt Blade” (Nothing) is not owned",
+        ),
+        (
+            "Nothing",
+            "Lost Charm",
+            _loadout(pictos=["Nothing"]),
+            "Picto “Lost Charm” (Nothing) is not owned",
+        ),
+        (
+            "Dodge",
+            "Quick Feet",
+            _loadout(pictos=["Dodge"]),
+            "Picto “Quick Feet” (Dodge) is worn by Sciel",
+        ),
+        ("Sciel", "Sciel the Kind", _loadout(pictos=["Dodge"]), "worn by Sciel the Kind (Sciel)"),
+        (
+            "Mayhem",
+            "Utter Chaos",
+            _loadout(skills=["Mayhem"]),
+            "Skill “Utter Chaos” (Mayhem) is not learned",
+        ),
+        (
+            "Tremor",
+            "Big Shake",
+            _loadout(skills=["Tremor"]),
+            "“Big Shake” (Tremor) is a Gradient Attack",
+        ),
+        (
+            "Nothing",
+            "Unseen",
+            _loadout(luminas=["Nothing"]),
+            "Picto “Unseen” (Nothing) is not mastered",
+        ),
+        (
+            "Dodger",
+            "Nimble",
+            _loadout(luminas=["Dodger", "Dodger"]),
+            "“Nimble” (Dodger) is listed twice in luminas",
+        ),
+    ],
+    ids=[
+        "an unowned weapon",
+        "an unowned Picto",
+        "a worn Picto",
+        "its wearer",
+        "a skill on the tree",
+        "a learned skill",
+        "a Lumina",
+        "one listed twice",
+    ],
+)
+def test_a_problem_gives_the_name_on_screen_then_the_one_a_file_uses(
+    lua: LuaRuntime, thing: str, shown: str, loadout: str, problem: str
+) -> None:
+    lua.execute(f'sciel_worn.pictos[0] = "Dodge"; display_names["{thing}"] = "{shown}"')
+    assert problem in _validate(lua, loadout)

@@ -3,24 +3,30 @@
 -- An empty list means it can. It only reads the game.
 
 local game = require("game")
+local names = require("names")
 
 local LIMITS = { pictos = 3, skills = 6 }
+-- Pictos are the game's own term, which it capitalises.
+local PLURALS = { pictos = "Pictos", skills = "skills" }
+
+-- How a message names what each of a loadout's lists holds.
+local NAMERS = { pictos = names.item, luminas = names.passive, skills = names.skill }
 
 --- Each check takes what it needs of these, and reports what is wrong through `reject`.
----@param _ CharacterData
+---@param data CharacterData
 ---@param loadout Loadout
 ---@param reject Reject
-local function check_lists(_, loadout, reject)
+local function check_lists(data, loadout, reject)
     for _, key in ipairs({ "pictos", "luminas", "skills" }) do
         local seen = {}
         for _, name in ipairs(loadout[key]) do
             if seen[name] then
-                reject("%s is listed twice in %s", name, key)
+                reject("%s is listed twice in %s", NAMERS[key](name, data), key)
             end
             seen[name] = true
         end
         if LIMITS[key] and #loadout[key] > LIMITS[key] then
-            reject("there are %d %s and room for %d", #loadout[key], key, LIMITS[key])
+            reject("There are %d %s and room for %d", #loadout[key], PLURALS[key], LIMITS[key])
         end
     end
 end
@@ -34,11 +40,11 @@ local function check_weapon(data, loadout, reject)
     end
     local item = game.find_item(loadout.weapon)
     if not item then
-        reject("weapon %s is not owned", loadout.weapon)
+        reject("Weapon %s is not owned", names.item(loadout.weapon))
         return
     end
     if not game.can_wield(data, item) then
-        reject("%s is not a weapon this character can use", loadout.weapon)
+        reject("%s is not a weapon this character can use", names.item(loadout.weapon))
     end
 end
 
@@ -52,16 +58,16 @@ local function check_pictos(data, loadout, reject, freed)
     for _, id in ipairs(loadout.pictos) do
         local item = game.find_item(id)
         if not item then
-            reject("Picto %s is not owned", id)
+            reject("Picto %s is not owned", names.item(id))
         elseif not game.is_picto(item) then
-            reject("%s is not a Picto", id)
+            reject("%s is not a Picto", names.item(id))
         end
         for _, other in ipairs(game.list_characters()) do
             local wearer = other.HardcodedNameID:ToString()
             if wearer ~= own_name and not freed[wearer] then
                 for _, gear in ipairs(game.list_gear(other)) do
                     if gear.id == id then
-                        reject("Picto %s is worn by %s", id, wearer)
+                        reject("Picto %s is worn by %s", names.item(id), names.character(wearer))
                     end
                 end
             end
@@ -77,9 +83,9 @@ local function check_skills(data, loadout, reject)
     for _, name in ipairs(loadout.skills) do
         local skill = unlocked[name:lower()]
         if not skill then
-            reject("skill %s is not learned", name)
+            reject("Skill %s is not learned", names.skill(name, data))
         elseif skill.SkillType == game.GRADIENT then
-            reject("%s is a Gradient Attack and takes no skill slot", name)
+            reject("%s is a Gradient Attack and takes no skill slot", names.skill(name, data))
         end
     end
 end
@@ -96,17 +102,17 @@ local function check_luminas(data, loadout, reject)
     local total = 0
     for _, id in ipairs(loadout.luminas) do
         if slotted[id] then
-            reject("%s is both a Picto and a Lumina", id)
+            reject("%s is both a Picto and a Lumina", names.passive(id))
         end
         if not mastered[id] then
-            reject("Picto %s is not mastered, so it is not available as a Lumina", id)
+            reject("Picto %s is not mastered, so it is not available as a Lumina", names.passive(id))
         else
             total = total + game.lumina_cost(id)
         end
     end
     local budget = game.lumina_points(data)
     if total > budget then
-        reject("the Luminas cost %d and there are %d points", total, budget)
+        reject("The Luminas cost %d and there are %d points", total, budget)
     end
 end
 
@@ -136,7 +142,7 @@ return function(character, loadout, freed)
         -- A check that cannot run counts against the loadout.
         local ran, problem = pcall(check, data, loadout, reject, freed or {})
         if not ran then
-            reject("could not check: %s", game.reason(problem))
+            reject("Could not check: %s", game.reason(problem))
         end
     end
     return problems
