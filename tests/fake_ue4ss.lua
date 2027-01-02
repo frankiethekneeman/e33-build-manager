@@ -498,8 +498,8 @@ function fake_widget(class)
     widget.GetChildAt = function(_, index)
         return widget.children[index + 1]
     end
-    widget.AddToViewport = function()
-        viewport[widget] = true
+    widget.AddToViewport = function(_, depth)
+        viewport[widget] = depth or 0
     end
     widget.RemoveFromParent = function()
         viewport[widget] = nil
@@ -580,23 +580,52 @@ function leave_party()
     fire("WBP_GM_TeamOverview3D_Page_C:BP_OnDeactivated", party_page)
 end
 
+-- The windows on screen, the one drawn on top last.
+local function windows()
+    local found = {}
+    for widget in pairs(viewport) do
+        found[#found + 1] = widget
+    end
+    table.sort(found, function(a, b)
+        return viewport[a] < viewport[b]
+    end)
+    return found
+end
+
+function window_count()
+    return #windows()
+end
+
+function top_window()
+    local found = windows()
+    return found[#found]
+end
+
 local function on_screen(visit)
     walk(grid, visit)
     walk(party_root, visit)
-    for widget in pairs(viewport) do
+    -- A label on two windows is found on the upper one.
+    for _, widget in ipairs(windows()) do
         walk(widget, visit)
     end
 end
 
--- Every line of text in the open window.
+-- Every line of text in the window on top.
 function popup_text()
     local found = {}
-    for widget in pairs(viewport) do
-        walk(widget, function(part)
+    if top_window() then
+        walk(top_window(), function(part)
             found[#found + 1] = part.text
         end)
     end
     return table.concat(found, "\n")
+end
+
+-- The game closes the window on top by itself, as on Back.
+function game_back()
+    local window = top_window()
+    window.DeactivateWidget()
+    fire(window.class .. ":BP_OnDeactivated", window)
 end
 
 clear_works = true
@@ -914,6 +943,10 @@ local function set_window()
     window.PassiveEffectsSetsTileView = tiles
     window.PassiveEffectsSetCount = fake_widget("CommonTextBlock")
     window.PassiveEffectsSetMaxCount = fake_widget("CommonTextBlock")
+    window.ModalSizeBox = fake_widget("SizeBox")
+    window.ModalSizeBox.SetRenderTranslation = function(_, translation)
+        window.translation = translation
+    end
     window.BackButton = borrowed_button()
     -- Back's own handler only closes its window.
     window.BackButton.OnButtonBaseClicked = event({ function() end })
@@ -924,7 +957,12 @@ local function set_window()
     -- Laid out as in the game: Back and the Select hint share an overlay at the foot.
     local foot = fake_widget("Overlay")
     foot:AddChild(window.BackButton)
-    foot:AddChild(fake_widget("WBP_TextualInputActionBinding_C"))
+    local hint = fake_widget("WBP_TextualInputActionBinding_C")
+    hint.SetVisibility = function(_, visibility)
+        hint.visibility = visibility
+    end
+    window.SelectActionBinding = hint
+    foot:AddChild(hint)
     window.DeactivateWidget = function()
         window.active = false
     end

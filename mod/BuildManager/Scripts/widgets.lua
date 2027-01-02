@@ -23,8 +23,12 @@ local DELETE_BUTTONS = 2
 local LIBRARY = "/Script/UMG.Default__WidgetBlueprintLibrary"
 local COLLAPSED, CENTRE, BOTTOM = 1, 2, 3
 -- EHorizontalAlignment
-local LEFTWARD = 1
+local LEFTWARD, RIGHTWARD = 1, 3
 local COLUMNS = 2
+-- Where our windows are drawn, each one laid over another a step higher.
+local DEPTH = 1000
+-- How far a window laid over another sits from it, so that they are seen to be a stack.
+local NUDGE = { X = 80, Y = 80 }
 -- The game's text that wraps, the body style to give it in place of its heading one, and
 -- where it sits under a banner.
 local TEXT = "/Game/UI/Widgets/CommonElements/ScalingText/"
@@ -90,6 +94,12 @@ local function unhook(button)
     clicked:Clear()
     assert(before > 0 and count_bindings(clicked) == 0, "could not unhook a button from the game")
     listen(button)
+end
+
+--- A button at a window's foot has a key of its own, so focus is kept off it.
+---@param button Button
+local function never_focus(button)
+    button:SetIsFocusable(false)
 end
 
 --- A banner like a saved set's: a name, and a Lumina cost if it has one.
@@ -315,11 +325,10 @@ local function button_at(entries, position)
     return entries[position] and entries[position].BaseButton
 end
 
---- Says where each direction leads from each banner and from Back.
+--- Says where each direction leads from each banner. An edge holds focus.
 ---@param entries Banner[] banners, in reading order
----@param back Button the Back button, below them
 ---@param columns integer? how many banners to a row; 2 unless given
-function widgets.navigate(entries, back, columns)
+function widgets.navigate(entries, columns)
     columns = columns or COLUMNS
     for index, entry in ipairs(entries) do
         local button, column = entry.BaseButton, (index - 1) % columns
@@ -329,11 +338,7 @@ function widgets.navigate(entries, back, columns)
         button:SetNavigationRuleExplicit(LEFT, left)
         button:SetNavigationRuleExplicit(RIGHT, right)
         button:SetNavigationRuleExplicit(UP, button_at(entries, index - columns) or button)
-        button:SetNavigationRuleExplicit(DOWN, button_at(entries, index + columns) or back)
-    end
-    back:SetNavigationRuleExplicit(UP, entries[#entries].BaseButton)
-    for _, direction in ipairs({ LEFT, RIGHT, DOWN }) do
-        back:SetNavigationRuleExplicit(direction, back)
+        button:SetNavigationRuleExplicit(DOWN, button_at(entries, index + columns) or button)
     end
 end
 
@@ -341,6 +346,18 @@ end
 ---@param title string
 function widgets.set_title(window, title)
     set_text(window.PassiveEffectsSetTitle, title)
+end
+
+---@param window SetModal a set window
+---@param count integer the first number of its "count / total"
+function widgets.set_count(window, count)
+    window.PassiveEffectsSetCount:SetText(FText(tostring(count)))
+end
+
+---@param entry Banner from widgets.entry
+---@param label string
+function widgets.set_label(entry, label)
+    entry.PassiveEffectsSetName:SetText(FText(label))
 end
 
 ---@param window ActivatableWidget
@@ -351,35 +368,69 @@ local function show(window, depth)
     window:ActivateWidget()
 end
 
---- A Delete button at the left of a set window's foot, showing the key or controller button
+--- A button of ours at one side of a set window's foot, showing the key or controller button
 --- that presses it.
 ---@param window SetModal
+---@param label string what it says
+---@param name string the game action whose key and button press it
+---@param side integer EHorizontalAlignment
 ---@return Button? button nil if the window has no such foot
 ---@return KeyPrompt? binding the button's prompt
-function widgets.delete_prompt(window)
+local function foot_button(window, label, name, side)
     -- Back is centred in an overlay, with the Select hint at its right.
     local foot = window.BackButton:GetParent()
     if not (foot and foot:IsValid() and class_of(foot) == "Overlay") then
-        return game.log("found no place for the Delete prompt")
+        return game.log("found no place for the " .. label .. " prompt")
     end
     -- A second set window, never shown, lends its Back button: the same look and size.
     local spare = create(SETS, "WBP_PassiveEffectsSetManagementModal", window) --[[@as SetModal]]
     local button = spare.BackButton
     unhook(button)
+    never_focus(button)
     button:RemoveFromParent()
     local slot = (foot --[[@as Overlay]]):AddChildToOverlay(button)
-    slot:SetHorizontalAlignment(LEFTWARD)
+    slot:SetHorizontalAlignment(side)
     slot:SetVerticalAlignment(CENTRE)
-    slot:SetPadding({ Left = 32, Top = 0, Right = 0, Bottom = 0 })
+    local left = side == LEFTWARD
+    slot:SetPadding({ Left = left and 32 or 0, Top = 0, Right = left and 0 or 32, Bottom = 0 })
     -- Once it is in place, so that nothing of Back's is put back afterwards.
     local action = {
         DataTable = StaticFindObject(ACTIONS) --[[@as ActionTable]],
-        RowName = FName("CommonUI_Navigation_Modal_Delete"),
+        RowName = FName(name),
     }
     button:SetTriggeringInputAction(action)
     spare.BackActionBinding:SetupInputBindingParametersFromExternal(FName("None"), action, nil, nil)
-    set_text(spare.BackTextBlock, "Delete")
+    set_text(spare.BackTextBlock, label)
     return button, spare.BackActionBinding
+end
+
+--- A Delete button at the left of a set window's foot: R, or X on a controller.
+---@param window SetModal
+---@return Button? button nil if the window has no such foot
+---@return KeyPrompt? binding the button's prompt
+function widgets.delete_prompt(window)
+    return foot_button(window, "Delete", "CommonUI_Navigation_Modal_Delete", LEFTWARD)
+end
+
+--- An Edit button in the same place: E, or Y on a controller, so that it is never pressed
+--- out of the habit of deleting.
+---@param window SetModal
+---@return Button? button nil if the window has no such foot
+---@return KeyPrompt? binding the button's prompt
+function widgets.edit_prompt(window)
+    return foot_button(window, "Edit", "CommonUI_Navigation_Modal_Update", LEFTWARD)
+end
+
+--- A Save button at the right of a set window's foot, in place of the Select hint: F, or Y on
+--- a controller. The game's own action for saving has A, which picks a row here.
+---@param window SetModal
+---@return Button? button nil if the window has no such foot
+function widgets.save_button(window)
+    local button = foot_button(window, "Save", "CommonUI_GameMenu_ToggleFavorite", RIGHTWARD)
+    if button then
+        window.SelectActionBinding:SetVisibility(COLLAPSED)
+    end
+    return button
 end
 
 ---@param widget Widget something that holds buttons
@@ -436,7 +487,9 @@ function widgets.name_window(owner)
     local window = create(SETS, "WBP_PassiveEffectsSetCreateModal", owner) --[[@as CreateModal]]
     unhook(window.ConfirmButton)
     unhook(window.CancelButton)
-    show(window, 1000)
+    never_focus(window.ConfirmButton)
+    never_focus(window.CancelButton)
+    show(window, DEPTH)
     return window
 end
 
@@ -494,13 +547,19 @@ end
 ---@param title string
 ---@param count integer the first number of its "count / total"
 ---@param total integer the second
+---@param layer integer? how many of our windows it is laid over; none unless given
 ---@return SetModal window
 ---@return ScrollBox scroll the empty area to fill
-local function set_window(owner, title, count, total)
+local function set_window(owner, title, count, total, layer)
     local window = create(SETS, "WBP_PassiveEffectsSetManagementModal", owner) --[[@as SetModal]]
-    show(window, 1000)
+    show(window, DEPTH + (layer or 0))
+    if layer then
+        -- Set off from the one beneath, so that there is seen to be something to go back to.
+        window.ModalSizeBox:SetRenderTranslation(NUDGE)
+    end
     widgets.set_title(window, title)
-    window.PassiveEffectsSetCount:SetText(FText(tostring(count)))
+    widgets.set_count(window, count)
+    never_focus(window.BackButton)
     window.PassiveEffectsSetMaxCount:SetText(FText(tostring(total)))
 
     local holder = window.PassiveEffectsSetsTileView:GetParent() --[[@as ContentWidget]]
@@ -517,9 +576,10 @@ end
 ---@param count integer how many can be used
 ---@param total integer how many there are
 ---@param entries Banner[] banners from widgets.entry
+---@param layer integer? how many of our windows it is laid over; none unless given
 ---@return SetModal window
-function widgets.popup(owner, title, count, total, entries)
-    local window, scroll = set_window(owner, title, count, total)
+function widgets.popup(owner, title, count, total, entries, layer)
+    local window, scroll = set_window(owner, title, count, total, layer)
     listen(window.BackButton)
     local grid = make("UniformGridPanel", scroll) --[[@as UniformGridPanel]]
     grid:SetSlotPadding({ Left = 0, Top = 4, Right = 0, Bottom = 4 })

@@ -1,9 +1,8 @@
 # Writing and sharing builds
 
 A build is a small JSON file in `ue4ss/Mods/BuildManager/Builds`. You never need to write
-one by hand: **New Build** saves what a character has on, and **New Party Build** what every
-character has on. This page is for editing,
-sharing and fixing them.
+one by hand: **New Build** saves what a character has on, and **New Party Build** puts a
+party build together. This page is for editing, sharing and fixing them.
 
 | Folder | Holds | Offered to |
 | --- | --- | --- |
@@ -138,12 +137,19 @@ Or one build name for every character you have:
 Characters it does not name are left alone, and who is in the party does not change. It is
 all or nothing: if any one build cannot be worn, nobody is dressed.
 
-**New Party Build**, on the party screen, writes a build for every character you have and a
-party build that names them. The name must be free: no character, shared or party build may
-have it already.
+**New Party Build**, on the party screen, asks what each character is to wear: what they
+have on, one of their saved builds, or nothing, which leaves them out. A saved build is named
+in the party file as it is. What a character has on is saved as a new build of the party
+build's name. No other party build may have that name, and for a character whose current
+gear is being saved, no build of theirs and no shared one may have it either.
 
-Deleting a party build in the game also deletes each character's own build of exactly its
-name, whether or not **New Party Build** made it. Builds in `Everyone` are left alone.
+Editing a party build in the game, with **Edit** on the list of them, changes who is in it
+and which saved build each wears. It makes no builds and keeps the name. Saving a change
+rewrites the party file with `builds`, even one that had `everyone`.
+
+Deleting a party build in the game, from its edit page, also deletes the builds of exactly
+its name that it uses, whether or not **New Party Build** made them. Builds it does not use,
+and builds in `Everyone`, are left alone.
 
 ## Checking a file as you write it
 

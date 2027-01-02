@@ -235,13 +235,29 @@ def test_a_party_file_cannot_have_both_forms(lua: LuaRuntime, mod: Path) -> None
     assert "not both" in str(lua.eval('table.concat(lines, "\\n")'))
 
 
-def _new_party(lua: LuaRuntime, mod: Path, name: str | None = None) -> None:
-    """Open the list, start a new party build, type a name if given, and confirm."""
+# The Save button of the party build's window, among the others in its foot.
+SAVE = "top_window().BackButton.parent.children[3]"
+
+
+def _compose(lua: LuaRuntime, mod: Path) -> None:
+    """Open the window that puts a party build together."""
+    # The fake starts Lune with a Lumina and a skill no player could have equipped.
+    lua.execute("learnt.OldLumina = true; costs.OldLumina = 1; unlocked[1].SkillType = 1")
     _open(lua, mod)
     lua.execute('click("New Party Build")')
+
+
+def _new_party(lua: LuaRuntime, mod: Path, name: str | None = None) -> None:
+    """Start a new party build, leave everyone as they are, type a name if given, and confirm."""
+    _compose(lua, mod)
+    lua.execute('click("Save")')
     if name is not None:
         lua.execute(f"type_name([[{name}]])")
     lua.execute('click("Confirm"); frames()')
+
+
+def _pick(lua: LuaRuntime, character: str, choice: str, was: str = "Current") -> None:
+    lua.execute(f'click("{character}: {was}"); click("{choice}")')
 
 
 def _written(mod: Path) -> list[str]:
@@ -288,16 +304,14 @@ def test_a_new_party_build_names_each_characters_build(empty: LuaRuntime, mod: P
 
 
 def test_a_new_party_build_is_listed_at_once(empty: LuaRuntime, mod: Path) -> None:
-    # The fake starts Lune with a Lumina and a skill no player could have equipped.
-    empty.execute("learnt.OldLumina = true; costs.OldLumina = 1; unlocked[1].SkillType = 1")
     _new_party(empty, mod, "Boss")
     assert str(empty.eval("popup_text()")).startswith("Party Builds\n1\n1\nBoss\n")
 
 
 def test_a_new_party_build_is_offered_a_name_nobody_uses(empty: LuaRuntime, mod: Path) -> None:
     _own(mod, "Sciel", "Party 1", "a")
-    _open(empty, mod)
-    empty.execute('click("New Party Build")')
+    _compose(empty, mod)
+    empty.execute('click("Save")')
     assert empty.eval("typed()") == "Party 2"
 
 
@@ -317,15 +331,16 @@ def test_a_party_build_name_that_cannot_be_used_says_why(
     _own(mod, "Sciel", "Mine", "a")
     _shared(mod, "Ours")
     _party(mod, {"name": "Big fight", "builds": {"Lune": "Gone"}})
-    _open(lua, mod)
-    lua.execute(f'click("New Party Build"); type_name("{name}")')
+    _compose(lua, mod)
+    lua.execute(f'click("Save"); type_name("{name}")')
     assert (lua.eval("typed()"), lua.eval("toasts[#toasts]")) == ("Party 1", reason)
 
 
 def test_no_build_is_saved_unless_all_of_them_can_be(empty: LuaRuntime, mod: Path) -> None:
     empty.execute("sciel_worn.weapon = nil")
-    _new_party(empty, mod, "Boss")
-    assert _written(mod) == []
+    _compose(empty, mod)
+    empty.execute('click("Save")')
+    assert (empty.eval("toasts[#toasts]"), _written(mod)) == ("Sciel has no weapon to save", [])
 
 
 def _delete_party(lua: LuaRuntime, mod: Path) -> None:
@@ -336,7 +351,7 @@ def _delete_party(lua: LuaRuntime, mod: Path) -> None:
     _shared(mod, "Other")
     _party(mod, {"name": "Boss", "everyone": "Boss"})
     _open(lua, mod)
-    lua.execute('hovered = banner("Boss"); click("Delete")')
+    lua.execute('hovered = banner("Boss"); click("Edit"); click("Delete")')
 
 
 def test_deleting_a_party_build_warns_whose_builds_go_with_it(lua: LuaRuntime, mod: Path) -> None:
@@ -370,7 +385,7 @@ def test_deleting_a_party_build_leaves_a_shared_build_of_its_name(
     _shared(mod, "Boss")
     _party(mod, {"name": "Boss", "everyone": "Boss"})
     _open(lua, mod)
-    lua.execute('hovered = banner("Boss"); click("Delete"); click("Hold"); frames()')
+    lua.execute('hovered = banner("Boss"); click("Edit"); click("Delete"); click("Hold"); frames()')
     assert _written(mod) == ["Everyone/shared.json"]
 
 
@@ -378,28 +393,352 @@ def test_deleting_a_party_build_leaves_a_shared_build_of_its_name(
     "ask",
     [
         'hovered = banner("Big fight"); binds.RIGHT_MOUSE_BUTTON()',
-        'focused = nil; hovered = nil; click("Delete"); click("Big fight")',
+        'hovered = banner("Big fight"); click("Edit")',
+        'focused = nil; hovered = nil; click("Edit"); click("Big fight")',
     ],
-    ids=["right click", "delete mode"],
+    ids=["right click", "the button on one", "edit mode"],
 )
-def test_a_party_build_can_be_chosen_for_deletion(lua: LuaRuntime, mod: Path, ask: str) -> None:
+def test_a_party_build_can_be_chosen_for_editing(lua: LuaRuntime, mod: Path, ask: str) -> None:
     _swap(mod)
     _open(lua, mod)
     lua.execute(ask)
-    assert 'Delete "Big fight"?' in str(lua.eval("popup_text()"))
+    assert str(lua.eval("popup_text()")).startswith("Edit Big fight\n")
+
+
+def test_edit_mode_asks_which_party_build(lua: LuaRuntime, mod: Path) -> None:
+    _swap(mod)
+    _open(lua, mod)
+    lua.execute('focused = nil; hovered = nil; click("Edit")')
+    assert str(lua.eval("popup_text()")).startswith("Edit which party build?\n")
 
 
 @pytest.mark.parametrize("part", ["LuminaScrollBox", "LuminaPointCounter", "ScrollHint"])
 def test_naming_a_party_build_shows_no_ones_luminas(
     empty: LuaRuntime, mod: Path, part: str
 ) -> None:
-    _open(empty, mod)
-    empty.execute('click("New Party Build")')
+    _compose(empty, mod)
+    empty.execute('click("Save")')
     assert empty.eval(f"open_window.{part}.visibility") == 1
 
 
 def test_a_refusal_is_drawn_above_the_window_it_comes_from(empty: LuaRuntime, mod: Path) -> None:
-    _open(empty, mod)
-    empty.execute('click("New Party Build"); type_name("")')
+    _compose(empty, mod)
+    empty.execute('click("Save"); type_name("")')
     # Our windows are added at 1000.
     assert empty.eval("toast_depth > 1000")
+
+
+def test_a_new_party_build_starts_with_everyone_as_they_are(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    shown = str(empty.eval("popup_text()"))
+    assert shown.startswith("New Party Build\n2\n2\nSciel: Current")
+    assert "Lune: Current" in shown
+
+
+def test_a_characters_list_offers_current_left_out_and_their_builds(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _own(mod, "Lune", "Mine", "a")
+    _compose(empty, mod)
+    empty.execute('click("Lune: Current")')
+    shown = str(empty.eval("popup_text()")).split("\n")
+    assert [line for line in shown if line in ("Current", "Not in this party build", "Mine")] == [
+        "Current",
+        "Not in this party build",
+        "Mine",
+    ]
+
+
+def test_a_characters_list_offers_a_build_whose_picto_another_has_on(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=["Dodge"])
+    _compose(empty, mod)
+    empty.execute('click("Lune: Current")')
+    assert "Boss" in str(empty.eval("popup_text()"))
+
+
+def test_a_characters_list_is_laid_over_the_party_build_and_set_off_from_it(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _compose(empty, mod)
+    empty.execute('click("Lune: Current")')
+    assert empty.eval("window_count()") == 2
+    assert empty.eval("top_window().translation.Y > 0")
+
+
+def test_a_pick_returns_to_the_party_build_which_says_it(empty: LuaRuntime, mod: Path) -> None:
+    _own(mod, "Lune", "Mine", "a")
+    _compose(empty, mod)
+    _pick(empty, "Lune", "Mine")
+    assert empty.eval("window_count()") == 1
+    assert "Lune: Mine" in str(empty.eval("popup_text()"))
+
+
+def test_the_party_build_counts_who_is_in_it(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    _pick(empty, "Lune", "Not in this party build")
+    assert str(empty.eval("popup_text()")).startswith("New Party Build\n1\n2\n")
+
+
+def test_a_saved_build_that_is_picked_is_named_and_not_copied(empty: LuaRuntime, mod: Path) -> None:
+    _own(mod, "Lune", "Mine", "a")
+    _compose(empty, mod)
+    _pick(empty, "Lune", "Mine")
+    empty.execute('click("Save"); type_name("Boss"); click("Confirm"); frames()')
+    saved = json.loads((mod / "Builds/Party/boss.json").read_text())
+    assert saved["builds"] == {"Lune": "Mine", "Sciel": "Boss"}
+    assert _written(mod) == ["Lune/a.json", "Party/boss.json", "Sciel/boss.json"]
+
+
+def test_a_character_left_out_has_no_part_in_the_party_build(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    _pick(empty, "Sciel", "Not in this party build")
+    empty.execute('click("Save"); type_name("Boss"); click("Confirm"); frames()')
+    saved = json.loads((mod / "Builds/Party/boss.json").read_text())
+    assert saved["builds"] == {"Lune": "Boss"}
+    assert _written(mod) == ["Lune/boss.json", "Party/boss.json"]
+
+
+def test_a_party_build_with_nobody_in_it_is_refused(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    _pick(empty, "Sciel", "Not in this party build")
+    _pick(empty, "Lune", "Not in this party build")
+    empty.execute('click("Save")')
+    assert empty.eval("toasts[#toasts]") == "A party build needs someone in it"
+
+
+@pytest.mark.parametrize(
+    ("sciel", "reason"),
+    [
+        ("Current", "Picto Dodge is wanted by Sciel and Lune"),
+        ("Not in this party build", "Lune: Picto Dodge is worn by Sciel"),
+    ],
+    ids=["both want it", "worn by one left out"],
+)
+def test_characters_who_cannot_be_dressed_together_are_refused_saying_why(
+    empty: LuaRuntime, mod: Path, sciel: str, reason: str
+) -> None:
+    _build(mod, "Lune", weapon="Lunerim", pictos=["Dodge"])
+    _compose(empty, mod)
+    _pick(empty, "Lune", "Boss")
+    _pick(empty, "Sciel", sciel)
+    empty.execute('click("Save")')
+    assert empty.eval("toasts[#toasts]") == reason
+
+
+@pytest.mark.parametrize("leave", ['click("Back")', "game_back()"], ids=["button", "the game"])
+def test_backing_out_of_a_characters_list_returns_to_the_party_build(
+    empty: LuaRuntime, mod: Path, leave: str
+) -> None:
+    _compose(empty, mod)
+    empty.execute(f'click("Lune: Current"); {leave}; frames()')
+    assert empty.eval("window_count()") == 1
+    assert str(empty.eval("popup_text()")).startswith("New Party Build")
+
+
+@pytest.mark.parametrize("leave", ['click("Back")', "game_back()"], ids=["button", "the game"])
+def test_backing_out_of_the_party_build_returns_to_the_party_builds(
+    empty: LuaRuntime, mod: Path, leave: str
+) -> None:
+    _compose(empty, mod)
+    empty.execute(f"{leave}; frames()")
+    assert empty.eval("window_count()") == 1
+    assert str(empty.eval("popup_text()")).startswith("Party Builds")
+
+
+def test_naming_replaces_the_party_build_window(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    empty.execute('click("Save")')
+    assert empty.eval("window_count()") == 1
+
+
+@pytest.mark.parametrize("leave", ['click("Cancel")', "game_back()"], ids=["button", "the game"])
+def test_backing_out_of_the_name_returns_to_the_party_build_as_it_was(
+    empty: LuaRuntime, mod: Path, leave: str
+) -> None:
+    _compose(empty, mod)
+    _pick(empty, "Lune", "Not in this party build")
+    empty.execute(f'click("Save"); {leave}; frames()')
+    shown = str(empty.eval("popup_text()"))
+    assert "Lune: Not in this party build" in shown
+
+
+def test_leaving_the_party_screen_closes_a_stack_of_windows(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    empty.execute('click("Lune: Current"); leave_party()')
+    assert empty.eval("window_count()") == 0
+
+
+def test_a_window_with_another_over_it_does_nothing(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    empty.execute('click("Lune: Current"); click("Save")')
+    assert empty.eval("window_count()") == 2
+
+
+@pytest.mark.parametrize(
+    "steps",
+    ['click("Lune: Current"); click("Current")', 'click("Save"); click("Cancel")'],
+    ids=["a pick", "the name"],
+)
+def test_with_keys_focus_is_on_a_character_again_after_a_step_beyond(
+    empty: LuaRuntime, mod: Path, steps: str
+) -> None:
+    empty.execute("navigating = true")
+    _compose(empty, mod)
+    empty.execute(f"{steps}; frames()")
+    assert empty.eval('focused == banner("Lune: Current") or focused == banner("Sciel: Current")')
+
+
+def test_the_party_builds_window_saves_from_its_foot(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    assert "Save" in str(empty.eval("popup_text()")).split("\n")
+    assert empty.eval("top_window().SelectActionBinding.visibility") == 1
+
+
+def test_save_is_pressed_by_an_action_that_leaves_a_to_pick_rows(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _compose(empty, mod)
+    assert empty.eval(f"{SAVE}.action") == "CommonUI_GameMenu_ToggleFavorite"
+
+
+@pytest.mark.parametrize(
+    "button",
+    ["top_window().BackButton", SAVE],
+    ids=["Back", "Save"],
+)
+def test_the_buttons_at_the_foot_of_a_party_builds_window_take_no_focus(
+    empty: LuaRuntime, mod: Path, button: str
+) -> None:
+    _compose(empty, mod)
+    assert empty.eval(f"{button}.focusable") is False
+
+
+@pytest.mark.parametrize("button", ["ConfirmButton", "CancelButton"])
+def test_the_buttons_of_the_name_window_take_no_focus(
+    empty: LuaRuntime, mod: Path, button: str
+) -> None:
+    _compose(empty, mod)
+    empty.execute('click("Save")')
+    assert empty.eval(f"open_window.{button}.focusable") is False
+
+
+def test_focus_holds_on_the_last_character_going_down(empty: LuaRuntime, mod: Path) -> None:
+    _compose(empty, mod)
+    last = 'banner("Lune: Current")'
+    assert empty.eval(f"{last}.rules[3] == {last}")
+
+
+def _edit(lua: LuaRuntime, mod: Path, content: object = None) -> None:
+    """Open a party build for editing: by default "Big fight", which Lune is left out of."""
+    _own(mod, "Lune", "Mine", "a")
+    _own(mod, "Sciel", "Boss", "a")
+    _party(mod, content or {"name": "Big fight", "builds": {"Sciel": "Boss"}})
+    _open(lua, mod)
+    lua.execute('hovered = banner("Big fight"); click("Edit")')
+
+
+def _saved_party(mod: Path) -> object:
+    return json.loads((mod / "Builds/Party/boss.json").read_text())["builds"]
+
+
+def test_editing_starts_each_character_on_what_the_party_build_has(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _edit(empty, mod)
+    shown = str(empty.eval("popup_text()"))
+    assert "Sciel: Boss" in shown
+    assert "Lune: Not in this party build" in shown
+
+
+def test_editing_offers_no_new_build_of_what_is_on(empty: LuaRuntime, mod: Path) -> None:
+    _edit(empty, mod)
+    empty.execute('click("Lune: Not in this party build")')
+    assert "Current" not in str(empty.eval("popup_text()")).split("\n")
+
+
+def test_saving_an_edit_changes_the_party_build_without_asking_a_name(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _edit(empty, mod)
+    _pick(empty, "Lune", "Mine", was="Not in this party build")
+    empty.execute('click("Save"); frames()')
+    assert _saved_party(mod) == {"Lune": "Mine", "Sciel": "Boss"}
+    assert str(empty.eval("popup_text()")).startswith("Party Builds\n")
+
+
+def test_saving_an_edit_makes_no_builds(empty: LuaRuntime, mod: Path) -> None:
+    _edit(empty, mod)
+    before = _written(mod)
+    _pick(empty, "Lune", "Mine", was="Not in this party build")
+    empty.execute('click("Save"); frames()')
+    assert _written(mod) == before
+
+
+def test_saving_an_edit_that_changes_nothing_leaves_the_file_as_it_is(
+    empty: LuaRuntime, mod: Path
+) -> None:
+    _own(mod, "Lune", "Boss", "b")
+    _edit(empty, mod, {"name": "Big fight", "everyone": "Boss", "note": "mine"})
+    empty.execute('click("Save"); frames()')
+    assert "everyone" in (mod / "Builds/Party/boss.json").read_text()
+
+
+def test_an_edit_that_leaves_nobody_is_refused(empty: LuaRuntime, mod: Path) -> None:
+    _edit(empty, mod)
+    _pick(empty, "Sciel", "Not in this party build", was="Boss")
+    empty.execute('click("Save")')
+    assert empty.eval("toasts[#toasts]") == "A party build needs someone in it"
+    assert _saved_party(mod) == {"Sciel": "Boss"}
+
+
+@pytest.mark.parametrize("cancel", ['click("Cancel")', "binds.ESCAPE()"], ids=["button", "escape"])
+def test_cancelling_a_delete_returns_to_the_edit_with_its_changes(
+    empty: LuaRuntime, mod: Path, cancel: str
+) -> None:
+    _edit(empty, mod)
+    _pick(empty, "Lune", "Mine", was="Not in this party build")
+    empty.execute(f'click("Delete"); {cancel}; frames()')
+    shown = str(empty.eval("popup_text()"))
+    assert shown.startswith("Edit Big fight\n")
+    assert "Lune: Mine" in shown
+
+
+@pytest.mark.parametrize(
+    ("steps", "action"),
+    [("", "CommonUI_Navigation_Modal_Update"), ('click("Edit"); click("Big fight")', None)],
+    ids=["the list", "the edit page"],
+)
+def test_edit_and_delete_are_pressed_by_different_actions(
+    lua: LuaRuntime, mod: Path, steps: str, action: str | None
+) -> None:
+    _swap(mod)
+    _open(lua, mod)
+    if steps:
+        lua.execute(f"focused = nil; hovered = nil; {steps}")
+    assert lua.eval("prompt_key") == (action or "CommonUI_Navigation_Modal_Delete")
+
+
+@pytest.mark.parametrize(
+    "sciel", ["Mine", "Not in this party build"], ids=["a saved pick", "one left out"]
+)
+def test_a_party_build_may_have_the_name_of_a_build_it_will_not_make(
+    empty: LuaRuntime, mod: Path, sciel: str
+) -> None:
+    _own(mod, "Sciel", "Mine", "a")
+    _compose(empty, mod)
+    _pick(empty, "Sciel", sciel)
+    empty.execute('click("Save"); type_name("Mine"); click("Confirm"); frames()')
+    assert "Party/mine.json" in _written(mod)
+
+
+def test_deleting_a_party_build_leaves_a_build_of_its_name_that_it_does_not_use(
+    lua: LuaRuntime, mod: Path
+) -> None:
+    _own(mod, "Lune", "Boss", "a")
+    _own(mod, "Sciel", "Boss", "a")
+    _party(mod, {"name": "Boss", "builds": {"Lune": "Boss"}})
+    _open(lua, mod)
+    lua.execute('hovered = banner("Boss"); click("Edit"); click("Delete"); click("Hold"); frames()')
+    assert _written(mod) == ["Sciel/a.json"]

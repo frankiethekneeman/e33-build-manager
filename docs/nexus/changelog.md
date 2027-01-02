@@ -1,4 +1,12 @@
-## 1.2.1
+## 2.0.0
+
+- **New Party Build** now lets you choose for each character: what they have on, one of their
+  saved builds, or leaving them out. It says why if the choices cannot be worn together.
+- Party builds can be edited: who is in one, and which saved build each wears. **Edit** takes
+  the place of **Delete** on their list, with its own key and button (E, or Y). **Delete** is
+  on the edit page.
+- A party build can share its name with the saved builds it uses. Deleting it now deletes
+  only the builds of its name that it uses.
 
 ## 1.2.0
 
