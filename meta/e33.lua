@@ -237,7 +237,7 @@
 
 --- One of the game's buttons.
 ---@class Button: ButtonBase
----@field Background Widget a hold button's banner
+---@field Background Widget the banner behind what it shows
 ---@field ButtonContent Widget what an opener shows
 
 --- A banner for a saved Lumina set (WBP_PassiveEffectsSetElement).

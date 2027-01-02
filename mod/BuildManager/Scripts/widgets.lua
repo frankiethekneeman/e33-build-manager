@@ -102,10 +102,20 @@ local function unhook(button)
     listen(button)
 end
 
---- A button at a window's foot has a key of its own, so focus is kept off it.
----@param button Button
-local function never_focus(button)
+--- Makes a button at a window's foot, or among our prompts on a screen, read as the key
+--- prompt it is. It has a key of its own, so focus is kept off it, and nothing is drawn
+--- behind it to suggest that focus could be there.
+---@param button Button one that is on screen: before that, the game has nothing behind it
+--- to reach
+local function as_prompt(button)
     button:SetIsFocusable(false)
+    local background = button.Background
+    -- Only looks are at stake, so the window it is in carries on without.
+    if background and background:IsValid() then
+        background:SetVisibility(COLLAPSED)
+    else
+        game.log("found no background to hide on a prompt")
+    end
 end
 
 --- A banner like a saved set's: a name, and a Lumina cost if it has one.
@@ -280,11 +290,9 @@ function widgets.hold_prompt(page, label)
     -- other button's would be. The margin makes it as tall as that button, so the row sits
     -- at the same height with Party Builds or without.
     add_to_row(page, button, -76, 6)
-    -- As with Party Builds, controller focus must not wander on to it.
-    button:SetIsFocusable(false)
+    -- A prompt like its neighbours, with its label on one line.
+    as_prompt(button)
     button:SetVisibility(CLICKABLE)
-    -- A prompt like its neighbours, with no banner behind it and its label on one line.
-    button.Background:SetVisibility(COLLAPSED)
     spare.HoldConfirmTextBlock.TextMaxDesiredWidth = NOTE_WIDTH
     set_text(spare.HoldConfirmTextBlock, label)
     widgets.show_prompt(binding)
@@ -394,13 +402,13 @@ local function foot_button(window, label, name, side)
     local spare = create(SETS, "WBP_PassiveEffectsSetManagementModal", window) --[[@as SetModal]]
     local button = spare.BackButton
     unhook(button)
-    never_focus(button)
     button:RemoveFromParent()
     local slot = (foot --[[@as Overlay]]):AddChildToOverlay(button)
     slot:SetHorizontalAlignment(side)
     slot:SetVerticalAlignment(CENTRE)
     local left = side == LEFTWARD
     slot:SetPadding({ Left = left and 32 or 0, Top = 0, Right = left and 0 or 32, Bottom = 0 })
+    as_prompt(button)
     -- Once it is in place, so that nothing of Back's is put back afterwards.
     local action = {
         DataTable = StaticFindObject(ACTIONS) --[[@as ActionTable]],
@@ -513,9 +521,9 @@ function widgets.name_window(owner)
     local window = create(SETS, "WBP_PassiveEffectsSetCreateModal", owner) --[[@as CreateModal]]
     unhook(window.ConfirmButton)
     unhook(window.CancelButton)
-    never_focus(window.ConfirmButton)
-    never_focus(window.CancelButton)
     show(window, DEPTH)
+    as_prompt(window.ConfirmButton)
+    as_prompt(window.CancelButton)
     return window
 end
 
@@ -585,7 +593,7 @@ local function set_window(owner, title, count, total, layer)
     end
     widgets.set_title(window, title)
     widgets.set_count(window, count)
-    never_focus(window.BackButton)
+    as_prompt(window.BackButton)
     window.PassiveEffectsSetMaxCount:SetText(FText(tostring(total)))
 
     local holder = window.PassiveEffectsSetsTileView:GetParent() --[[@as ContentWidget]]
