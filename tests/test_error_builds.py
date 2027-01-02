@@ -60,7 +60,8 @@ def lua() -> LuaRuntime:
         "function refusals(path)"
         " local ok, character, loadout = pcall(load_build, path)"
         " if not ok then return character end"
-        " return table.concat(validate(character, loadout), '; ') end"
+        " local found = validate(character, loadout)"
+        " return table.concat(require('problems').describe_all(found), '; ') end"
     )
     return runtime
 

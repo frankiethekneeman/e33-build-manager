@@ -2,6 +2,7 @@
 -- one that asks you to confirm.
 
 local game = require("game")
+local problems = require("problems")
 
 local SETS = "/Game/UI/Widgets/InGame_Menu/GearSets/PassiveEffectsSets/"
 local HELPERS = "/Game/UI/FL_UIHelpers"
@@ -623,7 +624,8 @@ function widgets.failures(owner, title, total, failures)
         entries[index] = widgets.entry(owner, failure.file)
         entries[index].PassiveEffectsSetName:SetRenderTranslation(WIDE_NAME_SHIFT)
         scroll:AddChild(entries[index])
-        scroll:AddChild(note_under(owner, failure.problems)):SetPadding(NOTE_PADDING)
+        local lines = problems.describe_all(failure.problems)
+        scroll:AddChild(note_under(owner, lines)):SetPadding(NOTE_PADDING)
     end
     return window, entries
 end

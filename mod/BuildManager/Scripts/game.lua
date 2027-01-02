@@ -39,18 +39,6 @@ function game.reason(problem)
     return (message:gsub("^%l", string.upper))
 end
 
---- Logs why a file cannot be used.
----@param path string the file's full path
----@param problems string[] every reason
----@return Failure
-function game.reject(path, problems)
-    local file = path:match("[^\\/]+$")
-    for _, problem in ipairs(problems) do
-        game.log("rejected " .. file .. ": " .. problem)
-    end
-    return { file = file, problems = problems }
-end
-
 --- A gear slot, as the game's functions take it.
 ---@param kind integer game.WEAPON or game.PICTO
 ---@param index integer which slot of that kind, counted from 0
